@@ -133,7 +133,7 @@ function folha(src,q){
  return{S,w,h,W0,H0,fora,mapa:(X,Y)=>plano(X,Y,cy,cx),cy,cx,curvas:c.map(f=>!!f)}}
 /* ---- limpeza ---- */
 // papel todo branco: só fica o que é tinta. Apaga clipe, sombra de beirada e manchas
-function limpa(d,w,h,mode,fora){
+function limpa(d,w,h,mode,fora,mao){
  const N=w*h,LL=Math.max(w,h),F=fundo(d,w,h,Math.max(8,Math.round(LL/100)),4),Fb=fundo(d,w,h,Math.max(4,Math.round(LL/260)),2),fx=LL*.07,s=new Float32Array(N),r=new Float32Array(N*3);
  // perto da beirada a luz do papel é medida de perto: some a mancha larga, fica o traço fino
  for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){let z=0,m=1;const b=Math.min(1,Math.max(0,2-2*Math.min(x,y,w-1-x,h-1-y)/fx));for(let e=0;e<3;e++){const v=Math.min(1.05,d[i*4+e]/Math.max(25,F(e,x,y)*(1-b)+(b?Fb(e,x,y)*b:0)));r[i*3+e]=v;z+=v*[.3,.55,.15][e];m=Math.min(m,v)}s[i]=1-Math.min(1,z*.65+m*.35)}
@@ -151,17 +151,52 @@ function limpa(d,w,h,mode,fora){
   // clipe ou grampo: objeto estreito e cinza que entra pela beirada
   if(!fora[i]&&c.cor<.2&&(i%2?bh<h*.075&&bw<w*.3&&bw>bh*1.6:bw<w*.1&&bh<h*.22&&bh>bw*1.6)){c.ok=false;clip.push(c)}}
  const f=Math.round(7*u);for(const g of clip){const D=C.filter(c=>c&&c.ok&&c.x0>=g.x0-f&&c.x1<=g.x1+f&&c.y0>=g.y0-f&&c.y1<=g.y1+f);if(D.length>5)g.ok=true;else D.forEach(c=>c.ok=false)}
+ // pontinho solto: longe de qualquer escrita ou, no manuscrito, bem mais claro que a caneta
+ const G=C.filter(c=>c&&c.ok&&c.n>=60*u*u),fo=G.map(c=>c.mx).sort((a,b)=>a-b)[G.length>>1]||0,lon=LL*.03;
+ if(G.length)for(const c of C){if(!c||!c.ok||c.n>=130*u*u)continue;const ds=Math.min(...G.filter(g=>g!=c).map(g=>Math.max(g.x0-c.x1,c.x0-g.x1,g.y0-c.y1,c.y0-g.y1)));if(mao&&c.mx<fo*.4||ds>lon&&(c.n<45*u*u||c.mx<fo*.75))c.ok=false}
  // tinta com borda suave; o resto fica branco
  const m=new Float32Array(N);for(let i=0;i<N;i++)if(V[i]&&C[V[i]].ok)m[i]=1;const mm=blur(m,w,h,Math.max(1,Math.round(1.2*u)));
  for(let i=0;i<N;i++){const a=Math.min(1,mm[i]*2.2),p=i*4;if(a<=0){d[p]=d[p+1]=d[p+2]=255;continue}let l=0;for(let c=0;c<3;c++){let v=Math.min(1,Math.max(0,(r[i*3+c]-.2)/.7));v=v**1.5;l+=v*[.3,.59,.11][c];d[p+c]=255*(1-a*(1-v))}
   if(mode=='pb'){const z=255*(1-a*(1-Math.min(1,Math.max(0,(l-.12)*1.35))));d[p]=d[p+1]=d[p+2]=z}}}
+// manuscrito: a mão sobe, desce e faz curva. Acha cada linha escrita e devolve quanto cada ponto precisa subir ou descer
+function nivela(c){const w=c.width,h=c.height,d=ctx(c).getImageData(0,0,w,h).data,on=i=>d[i*4+1]<170,jan=Math.round(w*.022),P=[];
+ // miolo da letra em cada janelinha: a faixa com mais tinta, sem as pernas de cima e de baixo
+ const alt=Math.max(4,Math.round(h*.007));
+ for(let x0=0;x0+jan<=w;x0+=jan>>1){const R=new Float32Array(h);for(let y=0;y<h;y++){let n=0;for(let x=x0;x<x0+jan;x++)if(on(y*w+x))n++;R[y]=n}
+  const S=new Float32Array(h);for(let y=alt;y<h-alt;y++){let z=0;for(let k=-alt;k<=alt;k++)z+=R[y+k];S[y]=z}
+  for(let y=alt;y<h-alt;y++){if(S[y]<jan*alt*.16)continue;let ok=1;for(let k=-2*alt;k<=2*alt&&ok;k++)if(S[y+k]>S[y]||(S[y+k]==S[y]&&k<0))ok=0;if(ok)P.push([(x0+jan/2)/w*2-1,y/h*2-1,Math.min(1,S[y]/(jan*alt*.6))])}}
+ if(P.length<25)return null;
+ const n=1000,g=6,nota=c=>{const H=new Float32Array(n+200);for(const p of P){const y=p[1]-(c[0]*p[0]+c[1]*p[0]*p[1]+c[2]*p[0]*p[0]),k=Math.round((y+1)*n/2+100);if(k>0&&k<n+200)H[k]+=p[2]}const B=blur(blur(H,n+200,1,g),n+200,1,g);let z=0;for(const v of B)z+=v*v;return z*(1-c[0]*c[0]*2-c[1]*c[1]*8-c[2]*c[2]*12)};
+ let co=[0,0,0],z=nota(co);for(let a=-.12;a<=.121;a+=.004){const q=nota([a,0,0]);if(q>z){z=q;co=[a,0,0]}}
+ for(const p of[.012,.006,.003,.0015])for(let r=0;r<4;r++){let m=0;for(let k=0;k<3;k++)for(const s of[p,-p]){const t=[...co];t[k]+=s;if(Math.abs(t[k])>(k?.05:.13))continue;const q=nota(t);if(q>z*1.0005){z=q;co=t;m=1}}if(!m)break}
+ // agora linha por linha
+ const gl=(X,Y)=>co[0]*X+co[1]*X*Y+co[2]*X*X,H=new Float32Array(n+200);for(const p of P){const k=Math.round((p[1]-gl(p[0],p[1])+1)*n/2+100);if(k>0&&k<n+200)H[k]+=p[2]}const B=blur(blur(H,n+200,1,g),n+200,1,g),pk=[];
+ for(let i=14;i<n+186;i++){let ok=B[i]>.12;for(let k=-14;k<=14&&ok;k++)if(B[i+k]>B[i]||(B[i+k]==B[i]&&k<0))ok=0;if(ok)pk.push(i)}
+ const L=[];for(const k of pk){const y0=(k-100)/n*2-1;let Q=P.map(p=>[p[0],p[1]-gl(p[0],p[1])-y0,p[2]]).filter(p=>Math.abs(p[1])<.036);if(Q.length<7)continue;const xs=Q.map(p=>p[0]).sort((a,b)=>a-b),vao=xs[xs.length-2]-xs[1];if(vao<.5)continue;
+  const N=vao>1.1?3:2;let f=[0,0,0],W=Q.map(p=>p[2]);for(let r=0;r<6;r++){const M=Array.from({length:N},()=>Array(N).fill(0)),b=Array(N).fill(0);Q.forEach((p,i)=>{const q=[1,p[0],p[0]*p[0]];for(let a=0;a<N;a++){b[a]+=W[i]*q[a]*p[1];for(let e=0;e<N;e++)M[a][e]+=W[i]*q[a]*q[e]}});for(let a=0;a<N;a++)M[a][a]+=a?.25*a:1e-4;f=[...solve(M,b),0,0].slice(0,3);W=Q.map((p,i)=>p[2]/(1+((p[1]-f[0]-f[1]*p[0]-f[2]*p[0]*p[0])/.007)**2))}
+  if(Math.abs(f[1])>.045||Math.abs(f[2])>.03)continue;const en=Math.min(1,vao/1.1);L.push({y:y0,f:f.map(z=>z*en)})}
+ return{co,L,d(X,Y){const g=gl(X,Y);if(!L.length)return g;const v=l=>l.f[1]*X+l.f[2]*X*X;let i=0;while(i<L.length&&L[i].y<Y)i++;if(!i)return g+v(L[0]);if(i==L.length)return g+v(L[i-1]);const t=(Y-L[i-1].y)/(L[i].y-L[i-1].y);return g+v(L[i-1])*(1-t)+v(L[i])*t}}}
+// letra impressa: junta as letras vizinhas em linhas e mede a inclinação que sobrou em cada uma
+function nivelaImp(c){const w=c.width,h=c.height,d=ctx(c).getImageData(0,0,w,h).data,V=new Uint8Array(w*h),C=[],on=k=>d[k*4+1]<150;
+ for(let k=0;k<w*h;k++){if(V[k]||!on(k))continue;const f=[k];V[k]=1;let n=0,x0=w,x1=0,y0=h,y1=0;while(f.length){const p=f.pop(),x=p%w,y=p/w|0;n++;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);for(let j=-1;j<2;j++)for(let q=-1;q<2;q++){const a=x+q,b=y+j;if(a>=0&&b>=0&&a<w&&b<h&&!V[b*w+a]&&on(b*w+a)){V[b*w+a]=1;f.push(b*w+a)}}}const H=y1-y0+1;if(n>8&&H>5&&H<h*.05&&x1-x0<H*4)C.push({x0,x1,y0,y1,H})}
+ C.sort((a,b)=>a.x0-b.x0);const L=[],usado=new Set();
+ for(const c0 of C){if(usado.has(c0))continue;const l=[c0];let u=c0,b=c0.y1,H=c0.H;for(;;){let m=null,md=1e9;for(const e of C){if(usado.has(e)||e.x0<=u.x0||l.includes(e))continue;const g=e.x0-u.x1;if(g>H*2.2)continue;if(g<-H*.3||Math.abs(e.y1-b)>H*.22||e.H<H*.55||e.H>H*1.8)continue;if(g<md){md=g;m=e}}if(!m)break;l.push(m);u=m;b=b*.6+m.y1*.4;H=H*.8+m.H*.2}
+  if(l.length<9)continue;const vao=(u.x1-c0.x0)/w*2;if(vao<.3)continue;l.forEach(e=>usado.add(e));
+  let a0=0,a1=0,W=l.map(()=>1);for(let r=0;r<8;r++){let sw=0,sx=0,sy=0,xx=0,xy=0;l.forEach((e,i)=>{const x=(e.x0+e.x1)/w-1,y=e.y1/h*2-1,p=W[i];sw+=p;sx+=p*x;sy+=p*y;xx+=p*x*x;xy+=p*x*y});a1=(sw*xy-sx*sy)/(sw*xx-sx*sx||1);a0=(sy-a1*sx)/sw;W=l.map(e=>1/(1+((e.y1/h*2-1-a0-a1*((e.x0+e.x1)/w-1))/.0016)**2))}
+  if(Math.abs(a1)>.03)continue;L.push({y:a0,s:a1,x:((c0.x0+u.x1)/w-1),p:vao*l.length})}
+ if(L.length<2)return null;L.sort((a,b)=>a.y-b.y);
+ // média suave na altura; perto de uma linha manda ela, longe das linhas volta a zero
+ return{L,d(X,Y){let z=0,q=.04;for(const l of L){const p=l.p*Math.exp(-(((Y-l.y)/.055)**2));q+=p;z+=p*l.s*(X-l.x)}return z/q}}}
 // foto -> documento: pag 'a4' põe o papel numa folha A4 branca; 'orig' deixa no tamanho do papel
 function process(src,quad,o={}){const f=folha(src,quad),spin=((o.spin||0)%4+4)%4,mode=o.mode||'cor',r=f.H0/f.W0,A4=2200,gr=o.pag!='orig';
  // papel com formato de folha ocupa a página; papelzinho fica menor
  const cheia=Math.abs(Math.max(r,1/r)-1.4142)<.02,esc=o.esc||(cheia?1:.62);let W,H;const deit=spin%2?r>1:r<1; // página deitada quando o papel é deitado
  let PW,PH;if(gr){PH=A4;PW=Math.round(A4/1.4142);if(cheia&&deit)[PW,PH]=[PH,PW];const cw=(spin%2?PH:PW),chh=(spin%2?PW:PH),k=Math.min(cw/f.W0,chh/f.H0)*esc;W=f.W0*k;H=f.H0*k}else{const k=Math.min(2000/Math.max(f.W0,f.H0),1.6);W=f.W0*k;H=f.H0*k}
- W=Math.round(W);H=Math.round(H);let c=amostra(f.S,f.w,f.h,W,H,(x,y)=>f.mapa(x/W,y/H));
- if(mode!='original'){const x=ctx(c),I=x.getImageData(0,0,W,H);limpa(I.data,W,H,mode,f.fora);x.putImageData(I,0,0)}
+ W=Math.round(W);H=Math.round(H);let mapa=f.mapa,mao=false;
+ // ensaio pequeno: se for escrito à mão, nivela as linhas antes de fazer a versão final
+ if(mode!='original'){const k=1100/Math.max(W,H);for(let v=0;v<2;v++){const a=Math.round(W*k),b=Math.round(H*k),m0=mapa,c=amostra(f.S,f.w,f.h,a,b,(x,y)=>m0(x/a,y/b)),x=ctx(c),I=x.getImageData(0,0,a,b);limpa(I.data,a,b,mode,f.fora,mao);x.putImageData(I,0,0);if(!v)mao=manuscrito(c);if(spin%2)break;const n=(mao?nivela:nivelaImp)(c);if(!n)break;mapa=(X,Y)=>m0(X,Y+n.d(X*2-1,Y*2-1)/2);if(process.log)process.log(n)}}
+ let c=amostra(f.S,f.w,f.h,W,H,(x,y)=>mapa(x/W,y/H));
+ if(mode!='original'){const x=ctx(c),I=x.getImageData(0,0,W,H);limpa(I.data,W,H,mode,f.fora,mao);x.putImageData(I,0,0)}
  c=turn(c,spin);if(!gr||(c.width==PW&&c.height==PH))return Object.assign(c,{esc,cheia});
  const p=mk(PW,PH),x=ctx(p);x.fillStyle='#fff';x.fillRect(0,0,PW,PH);x.drawImage(c,Math.round((PW-c.width)/2),cheia?Math.round((PH-c.height)/2):Math.round(Math.min((PH-c.height)/2,PH*.07)));return Object.assign(p,{esc,cheia})}
 const warp=(s,q)=>process(s,q,{mode:'original',pag:'orig'}),clean=c=>c;
