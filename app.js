@@ -275,8 +275,8 @@ function monta(linhas,deitada){const PW=deitada?H:W,PH=deitada?W:H,ops=[],ch=lin
  const dy=[];L.forEach((l,i)=>{const n=L.slice(i+1).filter(o=>o.y>l.y+2&&cruza(l,o)).sort((a,b)=>a.y-b.y)[0];if(n)dy.push(n.y-l.y)});
  f=Math.min(22,Math.max(8,f));if(dy.length)f=Math.min(f,Math.max(7,q1(dy)*.8));
  // começos parecidos viram a mesma margem; linha centrada continua centrada
- const cen=l=>!l.k&&l.x>PW*.2&&Math.abs(l.x+l.w/2-PW/2)<PW*.035;const G=[];for(const l of[...L].filter(l=>!cen(l)).sort((a,b)=>a.x-b.x)){const g=G[G.length-1];if(g&&l.x-g[0].x<PW*.036)g.push(l);else G.push([l])}G.forEach(g=>{const x=Math.max(22,med(g.map(l=>l.x)));g.forEach(l=>l.x=x)});
- for(const l of L){let g=f;const c=cen(l),viz=L.filter(o=>o!=l&&o.y==l.y&&o.x>l.x).map(o=>o.x-8),lim=Math.min(PW-20,...viz);let w=lar(l,g);if(c)l.x=l.x+l.w/2-w/2;if(l.x+w>lim){if((lim-l.x)/w<.7&&!viz.length&&w<PW-44&&l.x>PW*.3)l.x=lim-w;else{g=Math.max(5,g*(lim-l.x)/w);w=lar(l,g)}}
+ const cen=l=>!l.k&&l.x>PW*.2&&Math.abs(l.x+l.w/2-PW/2)<PW*.035;const G=[];for(const l of[...L].filter(l=>!cen(l)).sort((a,b)=>a.x-b.x)){const g=G[G.length-1];if(g&&l.x-g[g.length-1].x<PW*.022&&l.x-g[0].x<PW*.07)g.push(l);else G.push([l])}G.forEach(g=>{const x=Math.max(22,med(g.map(l=>l.x)));g.forEach(l=>l.x=x)});
+ for(const l of L){let g=f;const c=cen(l),viz=L.filter(o=>o!=l&&o.y==l.y&&o.x>l.x).map(o=>o.x-8),lim=Math.min(PW-20,...viz);let w=lar(l,g);if(c)l.x=l.x+l.w/2-w/2;if(l.x+w>lim){if((lim-l.x)/w<.84&&!viz.length&&w<PW-44&&l.x>PW*.3)l.x=lim-w;else{g=Math.max(5,g*(lim-l.x)/w);w=lar(l,g)}}
   const b=l.y+g*.34;let x=l.x;l.ini=x+(l.k?g*.95:0);if(l.k){if(l.k=='v')ops.push({k:'l',w:g*.1,p:[[x,b-g*.3],[x+g*.22,b-g*.05],[x+g*.66,b-g*.66]]});else if(l.k=='o')ops.push({k:'l',w:g*.07,p:[[x,b],[x+g*.6,b],[x+g*.6,b-g*.6],[x,b-g*.6],[x,b]]});else ops.push({k:'t',x:x+(l.k=='•'?g*.12:0),y:b,f:g,t:l.k=='•'?'•':'–'});x+=g*.95}
   // palavra em dúvida: fundo amarelo
   const t=semMarca(l.t),re=/(\S+)\s*\[\?\]/g;let z;while((z=re.exec(l.t))){const an=semMarca(l.t.slice(0,z.index));ops.push({k:'r',x:x+larg(an,g)-1,y:b-g*.8,w:larg(z[1],g)+2,h:g*1.05})}
