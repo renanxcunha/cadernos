@@ -265,7 +265,7 @@ const semMarca=t=>t.replace(/\s*\[\?\]/g,'');
 const MARCA=/^([-–•*]|✓|✔|\[x\]|\[ \])\s*/i;
 // linhas: [{p,x,y,w,t,s,y2}], x, y e w em milésimos da página; t "{" é uma chave que vai de y a y2
 function monta(linhas,deitada){const PW=deitada?H:W,PH=deitada?W:H,ops=[],ch=linhas.filter(l=>l.t=='{'&&l.y2>l.y);
- const L=linhas.filter(l=>l.t!='{'&&l.t.trim()).map(l=>{const t=l.t.trim(),m=MARCA.exec(t),k=m?/[✓✔x]/i.test(m[1])?'v':m[1]=='[ ]'?'o':/[•*]/.test(m[1])?'•':'-':'';return{x:l.x/1000*PW,y:l.y/1000*PH,w:Math.max(8,l.w/1000*PW),t:m?t.slice(m[0].length):t,k,s:l.s,n:l.n}}).sort((a,b)=>a.y-b.y);
+ const T=linhas.filter(l=>l.t!='{'&&l.t.trim()).map(l=>{const t=l.t.trim(),m=MARCA.exec(t),k=m?/[✓✔x]/i.test(m[1])?'v':m[1]=='[ ]'?'o':/[•*]/.test(m[1])?'•':'-':'';return{x:l.x/1000*PW,y:l.y/1000*PH,w:Math.max(8,l.w/1000*PW),t:m?t.slice(m[0].length):t,k,s:l.s,n:l.n}}).sort((a,b)=>a.y-b.y),L=T.filter(l=>l.t),soltos=T.filter(l=>!l.t);
  if(!L.length)return{w:PW,h:PH,ops};
  // tamanho da letra: o que faz a linha digitada ter a largura da escrita, sem encostar na linha de baixo
  const lar=(l,f)=>larg(semMarca(l.t),f)+(l.k?f*.95:0);let f=med(L.map(l=>l.w/lar(l,1)));
@@ -275,13 +275,17 @@ function monta(linhas,deitada){const PW=deitada?H:W,PH=deitada?W:H,ops=[],ch=lin
  const dy=[];L.forEach((l,i)=>{const n=L.slice(i+1).filter(o=>o.y>l.y+2&&cruza(l,o)).sort((a,b)=>a.y-b.y)[0];if(n)dy.push(n.y-l.y)});
  f=Math.min(22,Math.max(8,f));if(dy.length)f=Math.min(f,Math.max(7,q1(dy)*.8));
  // começos parecidos viram a mesma margem; linha centrada continua centrada
- const cen=l=>!l.k&&l.x>PW*.2&&Math.abs(l.x+l.w/2-PW/2)<PW*.035;const G=[];for(const l of[...L].filter(l=>!cen(l)).sort((a,b)=>a.x-b.x)){const g=G[G.length-1];if(g&&l.x-g[g.length-1].x<PW*.022&&l.x-g[0].x<PW*.07)g.push(l);else G.push([l])}G.forEach(g=>{const x=Math.max(22,med(g.map(l=>l.x)));g.forEach(l=>l.x=x)});
+ const cen=l=>!l.k&&l.x>PW*.2&&Math.abs(l.x+l.w/2-PW/2)<PW*.035;const alinha=A=>{const G=[];for(const l of[...A].sort((a,b)=>a.x-b.x)){const g=G[G.length-1];if(g&&l.x-g[g.length-1].x<PW*.022&&l.x-g[0].x<PW*.07)g.push(l);else G.push([l])}G.forEach(g=>{const x=Math.max(22,med(g.map(l=>l.x)));g.forEach(l=>l.x=x)});return G.map(g=>g[0].x)};
+ // linhas com marcador e sem marcador têm margens próprias; texto sem marcador encosta na margem do texto com marcador
+ const mg=alinha(L.filter(l=>l.k)).map(x=>x+f*.95);alinha(L.filter(l=>!l.k&&!cen(l)));L.forEach(l=>{if(!l.k&&!cen(l)){const x=mg.find(x=>Math.abs(x-l.x)<PW*.022);if(x)l.x=x}});
  for(const l of L){let g=f;const c=cen(l),viz=L.filter(o=>o!=l&&o.y==l.y&&o.x>l.x).map(o=>o.x-8),lim=Math.min(PW-20,...viz);let w=lar(l,g);if(c)l.x=l.x+l.w/2-w/2;if(l.x+w>lim){if((lim-l.x)/w<.84&&!viz.length&&w<PW-44&&l.x>PW*.3)l.x=lim-w;else{g=Math.max(5,g*(lim-l.x)/w);w=lar(l,g)}}
   const b=l.y+g*.34;let x=l.x;l.ini=x+(l.k?g*.95:0);if(l.k){if(l.k=='v')ops.push({k:'l',w:g*.1,p:[[x,b-g*.3],[x+g*.22,b-g*.05],[x+g*.66,b-g*.66]]});else if(l.k=='o')ops.push({k:'l',w:g*.07,p:[[x,b],[x+g*.6,b],[x+g*.6,b-g*.6],[x,b-g*.6],[x,b]]});else ops.push({k:'t',x:x+(l.k=='•'?g*.12:0),y:b,f:g,t:l.k=='•'?'•':'–'});x+=g*.95}
   // palavra em dúvida: fundo amarelo
   const t=semMarca(l.t),re=/(\S+)\s*\[\?\]/g;let z;while((z=re.exec(l.t))){const an=semMarca(l.t.slice(0,z.index));ops.push({k:'r',x:x+larg(an,g)-1,y:b-g*.8,w:larg(z[1],g)+2,h:g*1.05})}
   ops.push({k:'t',x,y:b,f:g,t,n:l.n});if(l.s)ops.push({k:'l',w:Math.max(.6,g*.06),p:[[x,b+g*.2],[x+larg(t,g),b+g*.2]]})}
- for(const c of ch){const a=c.y/1000*PH,b=c.y2/1000*PH,x0=c.x/1000*PW,d=L.filter(l=>l.y>a-f*.6&&l.y<b+f*.6&&l.ini>x0-f&&l.x<x0+PW*.2).map(l=>l.ini),x=d.length?Math.min(...d)-6:x0,m=(a+b)/2,e=4;ops.push({k:'l',w:.8,p:[[x+e,a],[x+1,a+e],[x+1,m-e],[x-e+1,m],[x+1,m+e],[x+1,b-e],[x+e,b]]})}
+ for(const c of ch){const a=c.y/1000*PH,b=c.y2/1000*PH,x0=c.x/1000*PW,d=L.filter(l=>l.y>a-f*.6&&l.y<b+f*.6&&l.ini>x0-f&&l.x<x0+PW*.2).map(l=>l.ini),x=d.length?Math.min(...d)-7:x0,m=(a+b)/2,e=4;ops.push({k:'l',w:.8,p:[[x+e,a],[x+1,a+e],[x+1,m-e],[x-e+1,m],[x+1,m+e],[x+1,b-e],[x+e,b]]})}
+ // marcador solto fica à esquerda da chave ou do texto que ele marca
+ for(const l of soltos){const d=L.filter(o=>Math.abs(o.y-l.y)<f*2&&o.ini>l.x-f&&o.x<l.x+PW*.2).map(o=>o.ini),x=d.length?Math.min(l.x,Math.min(...d)-7-f):l.x,b=l.y+f*.34;if(l.k=='v')ops.push({k:'l',w:f*.1,p:[[x,b-f*.3],[x+f*.22,b-f*.05],[x+f*.66,b-f*.66]]});else ops.push({k:'t',x:Math.max(8,x),y:b,f,t:l.k=='-'?'–':'•'})}
  return{w:PW,h:PH,ops:[...ops.filter(o=>o.k=='r'),...ops.filter(o=>o.k!='r')]}}
 const n2=v=>+v.toFixed(2),E=s=>s.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const svg=(F,rot)=>`<svg class="dig" viewBox="0 0 ${F.w} ${F.h}" role="img" aria-label="${E(rot)}"><rect width="${F.w}" height="${F.h}" fill="#fff"/>${F.ops.map(o=>o.k=='r'?`<rect x="${n2(o.x)}" y="${n2(o.y)}" width="${n2(o.w)}" height="${n2(o.h)}" rx="2" fill="#ffe27a"/>`:o.k=='l'?`<polyline points="${o.p.map(p=>p.map(n2).join()).join(' ')}" fill="none" stroke="#1b1d26" stroke-width="${n2(o.w)}" stroke-linecap="round" stroke-linejoin="round"/>`:`<text x="${n2(o.x)}" y="${n2(o.y)}" font-size="${n2(o.f)}" fill="#1b1d26" font-family='${FT}' xml:space="preserve">${E(o.t)}</text>`).join('')}</svg>`;
