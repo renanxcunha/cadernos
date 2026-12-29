@@ -265,7 +265,7 @@ function menu(){const a=(h,i,t,c='',e='')=>`<a href="#${h}" class="${c}" ${cur==
  $('nav').innerHTML='<strong>Cadernos</strong>'+a('digitalizar','cam','Digitalizar','go',E.length?`<em>${E.length}</em>`:'')+a('inicio','home','Início')+a('busca','find','Buscar')+a('caderno-'+CF,'ask','Conferir','',n?`<em>${n}</em>`:'')+EST().map(([b,i])=>`<a class="bk" href="#caderno-${i}" ${cur=='caderno-'+i?'aria-current="page"':''} style="--c:${b.cor}"><i></i>${b.nome}<em>${inB(i).length}</em></a>`).join('')+'<span class="bk" style="flex:1"></span>'+a('atalho','key','Botão do iPhone','bk')}
 const EST=()=>B.map((b,i)=>[b,i]).filter(x=>x[1]!=CF),FIG=['saude','dinheiro','id','casa','mala','mochila','','notas'];
 // transcrição em texto simples: "- " vira tópico, "[x]" vira item feito, linha terminada em ":" vira subtítulo
-const duvida=t=>esc(t).replace(/(\S+)\s*\[\?\]/g,'<mark title="Confira no papel">$1</mark>');
+const duvida=t=>esc(t).replace(/((?:\b\d[\d.,]*\s+)?\S+)\s*\[\?\]/g,'<mark title="Confira no papel">$1</mark>');
 const topicos=t=>{let h='',ul=0;const f=()=>{if(ul){h+='</ul>';ul=0}};for(const l of String(t).split(/\r?\n/)){const x=/^\s*[-•*]\s+(.*)/.exec(l);if(x){if(!ul){h+='<ul>';ul=1}const k=/^\[(x| )\]\s*(.*)/i.exec(x[1]);h+=`<li${k?` class="${k[1]==' '?'aberto':'feito'}"`:/^\s{2,}/.test(l)?' class="sub"':''}>${duvida(k?k[2]:x[1])}</li>`}else if(l.trim()){f();h+=`<p${/:\s*$/.test(l)?' class="st"':''}>${duvida(l.trim())}</p>`}}f();return h};
 const V={
 inicio(){m.innerHTML=`<div class="bar"><h1>Meus cadernos</h1><a class="find fake" href="#busca">${I('find')}<span>Buscar documentos</span></a></div>${E.length?`<a class="wait-bar" href="#digitalizar"><b>${pl(E.length,'foto')} na Entrada</b><span>Conferir e guardar</span></a>`:''}
