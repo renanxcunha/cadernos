@@ -261,8 +261,11 @@ const campo=(id,t,v,x='')=>`<label>${t}<input class="txt" id="${id}" value="${es
 // quem é o paciente deste documento, entre os nomes da família
 const quem=v=>PC.find(p=>norm(v).includes(norm(p)))||'';
 const pessoa=(pre,b,v)=>b!=0?campo(pre+'-pessoa','Pessoa',v||''):`<fieldset><legend>Paciente</legend><div class="row">${PC.map(p=>`<button type="button" class="btn" data-pac="${pre}|${p}" aria-pressed="${quem(v)==p}">${p}</button>`).join('')}</div><input type="hidden" id="${pre}-pessoa" value="${esc(quem(v)||v||'')}"></fieldset>`;
+// seta de voltar, sempre à vista: do documento para o caderno (ou a busca) e do resto para o início
+let deBusca=false;
+function volta(){if(cur=='inicio'||(cur=='digitalizar'&&S))return'';let h='inicio',t='Início';if(cur.startsWith('doc-')){const d=D.find(x=>'doc-'+x.id==cur);if(deBusca){h='busca';t='Busca'}else if(d){h='caderno-'+d.b;t=B[d.b].nome}}return`<a class="volta" href="#${h}" aria-label="Voltar para ${t}">${I('prev')}<span>${t}</span></a>`}
 function menu(){const a=(h,i,t,c='',e='')=>`<a href="#${h}" class="${c}" ${cur==h?'aria-current="page"':''}>${I(i)}${t}${e}</a>`,n=inB(CF).length;
- $('nav').innerHTML='<strong>Cadernos</strong>'+a('digitalizar','cam','Digitalizar','go',E.length?`<em>${E.length}</em>`:'')+a('inicio','home','Início')+a('busca','find','Buscar')+a('caderno-'+CF,'ask','Conferir','',n?`<em>${n}</em>`:'')+EST().map(([b,i])=>`<a class="bk" href="#caderno-${i}" ${cur=='caderno-'+i?'aria-current="page"':''} style="--c:${b.cor}"><i></i>${b.nome}<em>${inB(i).length}</em></a>`).join('')+'<span class="bk" style="flex:1"></span>'+a('atalho','key','Botão do iPhone','bk')}
+ $('nav').innerHTML='<strong>Cadernos</strong>'+volta()+a('digitalizar','cam','Digitalizar','go',E.length?`<em>${E.length}</em>`:'')+a('inicio','home','Início')+a('busca','find','Buscar')+a('caderno-'+CF,'ask','Conferir','',n?`<em>${n}</em>`:'')+EST().map(([b,i])=>`<a class="bk" href="#caderno-${i}" ${cur=='caderno-'+i?'aria-current="page"':''} style="--c:${b.cor}"><i></i>${b.nome}<em>${inB(i).length}</em></a>`).join('')+'<span class="bk" style="flex:1"></span>'+a('atalho','key','Botão do iPhone','bk')}
 const EST=()=>B.map((b,i)=>[b,i]).filter(x=>x[1]!=CF),FIG=['saude','dinheiro','id','casa','mala','mochila','','notas'];
 // transcrição em texto simples: "- " vira tópico, "[x]" vira item feito, linha terminada em ":" vira subtítulo
 const duvida=t=>esc(t).replace(/((?:\b\d[\d.,]*\s+)?\S+)\s*\[\?\]/g,'<mark title="Confira no papel">$1</mark>');
@@ -336,7 +339,7 @@ async function olha(){if(++vez>29)return;if(document.visibilityState=='visible')
  if(D.some(d=>d.leitura=='pedida'))relogio=setTimeout(olha,25000)}
 
 /* ---- navegação ---- */
-function go(h,troca){if(h==cur&&!troca){route();return}if(!troca)hist.push(cur);cur=h;if(API)history[troca?'replaceState':'pushState']({h},'','#'+h);else try{google.script.history[troca?'replace':'push']({h},{},h)}catch(_){}route();scrollTo(0,0);if(h!='busca')m.focus({preventScroll:true})}
+function go(h,troca){if(h==cur&&!troca){route();return}if(cur=='busca')deBusca=h.startsWith('doc-');else if(!h.startsWith('doc-'))deBusca=false;if(!troca)hist.push(cur);cur=h;if(API)history[troca?'replaceState':'pushState']({h},'','#'+h);else try{google.script.history[troca?'replace':'push']({h},{},h)}catch(_){}route();scrollTo(0,0);if(h!='busca')m.focus({preventScroll:true})}
 function route(){menu();const k=cur.indexOf('-'),r=k<0?cur:cur.slice(0,k);(V[r]||V.inicio)(k<0?undefined:cur.slice(k+1))}
 document.addEventListener('click',async e=>{const x=e.target.closest('button,a');if(!x)return;const k=x.dataset;
  if(x.tagName=='A'){const h=x.getAttribute('href')||'';if(h[0]=='#'&&h.length>1){e.preventDefault();if(k.to){lastB=+h.split('-')[1];tab=+k.to}go(h.slice(1))}return}
