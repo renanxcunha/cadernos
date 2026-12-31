@@ -268,20 +268,22 @@ const visto=(x,b,g)=>({k:'l',w:g*.1,p:[[x,b-g*.3],[x+g*.22,b-g*.05],[x+g*.66,b-g
 const caixa=(ops,x,b,g,l)=>{ops.push({k:'l',w:g*.07,p:[[x,b],[x+g*.64,b],[x+g*.64,b-g*.64],[x,b-g*.64],[x,b]]});if(l.k=='b')ops.push({k:'l',w:g*.13,c:'#0f7a45',p:[[x+g*.12,b-g*.34],[x+g*.29,b-g*.13],[x+g*.72,b-g*.78]]});ops.push({k:'h',x:x-g*.6,y:b-g*1.15,w:g*1.75,h:g*1.65,n:l.n,on:l.k=='b'})};
 // linhas: [{p,x,y,w,t,s,y2}], x, y e w em milésimos da página; t "{" é uma chave que vai de y a y2
 function monta(linhas,deitada){const PW=deitada?H:W,PH=deitada?W:H,ops=[],ch=linhas.filter(l=>l.t=='{'&&l.y2>l.y);
- const T=linhas.filter(l=>l.t!='{'&&l.t.trim()).map(l=>{const t=l.t.trim(),m=MARCA.exec(t),k=m?/^\[x\]/i.test(m[1])?'b':/[✓✔]/.test(m[1])?'v':m[1]=='[ ]'?'o':/[•*]/.test(m[1])?'•':'-':'';return{x:l.x/1000*PW,y:l.y/1000*PH,w:Math.max(8,l.w/1000*PW),t:m?t.slice(m[0].length):t,k,s:l.s,n:l.n}}).sort((a,b)=>a.y-b.y),L=T.filter(l=>l.t),soltos=T.filter(l=>!l.t);
- if(!L.length)return{w:PW,h:PH,ops};
+ const T=linhas.filter(l=>l.t!='{'&&l.t.trim()).map(l=>{const t=l.t.trim(),m=MARCA.exec(t),k=m?/^\[x\]/i.test(m[1])?'b':/[✓✔]/.test(m[1])?'v':m[1]=='[ ]'?'o':/[•*]/.test(m[1])?'•':'-':'';return{x:l.x/1000*PW,y:l.y/1000*PH,w:Math.max(8,l.w/1000*PW),t:m?t.slice(m[0].length):t,k,s:l.s,n:l.n,b:l.b}}).sort((a,b)=>a.y-b.y),L=T.filter(l=>l.t),soltos=T.filter(l=>!l.t);
+ if(!L.length)return{w:PW,h:PH,ops,f:0};
+ // folha já organizada: cada linha fica exatamente onde foi posta
+ const org=L.every(l=>l.b);
  // tamanho da letra: o que faz a linha digitada ter a largura da escrita, sem encostar na linha de baixo
  const lar=(l,f)=>larg(semMarca(l.t),f)+(l.k?f*.95:0);let f=med(L.map(l=>l.w/lar(l,1)));
  const cruza=(a,b)=>Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)>0;
  // linhas na mesma altura ficam na mesma base
- const R=[];for(const l of L){const r=R.find(r=>Math.abs(r.y-l.y)<Math.max(5,f*.5)&&!r.l.some(o=>cruza(o,l)));if(r){r.l.push(l);r.y=r.l.reduce((s,o)=>s+o.y,0)/r.l.length}else R.push({y:l.y,l:[l]})}R.forEach(r=>r.l.forEach(l=>l.y=r.y));
+ const R=[];if(!org)for(const l of L){const r=R.find(r=>Math.abs(r.y-l.y)<Math.max(5,f*.5)&&!r.l.some(o=>cruza(o,l)));if(r){r.l.push(l);r.y=r.l.reduce((s,o)=>s+o.y,0)/r.l.length}else R.push({y:l.y,l:[l]})}R.forEach(r=>r.l.forEach(l=>l.y=r.y));
  const dy=[];L.forEach((l,i)=>{const n=L.slice(i+1).filter(o=>o.y>l.y+2&&cruza(l,o)).sort((a,b)=>a.y-b.y)[0];if(n)dy.push(n.y-l.y)});
- f=Math.min(22,Math.max(8,f));if(dy.length)f=Math.min(f,Math.max(7,q1(dy)*.8));
+ f=org?Math.min(30,Math.max(5,f)):Math.min(22,Math.max(8,f));if(!org&&dy.length)f=Math.min(f,Math.max(7,q1(dy)*.8));
  // começos parecidos viram a mesma margem; linha centrada continua centrada
- const cen=l=>!l.k&&l.x>PW*.2&&Math.abs(l.x+l.w/2-PW/2)<PW*.035;const alinha=A=>{const G=[];for(const l of[...A].sort((a,b)=>a.x-b.x)){const g=G[G.length-1];if(g&&l.x-g[g.length-1].x<PW*.022&&l.x-g[0].x<PW*.07)g.push(l);else G.push([l])}G.forEach(g=>{const x=Math.max(22,med(g.map(l=>l.x)));g.forEach(l=>l.x=x)});return G.map(g=>g[0].x)};
+ const cen=l=>!org&&!l.k&&l.x>PW*.2&&Math.abs(l.x+l.w/2-PW/2)<PW*.035;const alinha=A=>{const G=[];for(const l of[...A].sort((a,b)=>a.x-b.x)){const g=G[G.length-1];if(g&&l.x-g[g.length-1].x<PW*.022&&l.x-g[0].x<PW*.07)g.push(l);else G.push([l])}G.forEach(g=>{const x=Math.max(22,med(g.map(l=>l.x)));g.forEach(l=>l.x=x)});return G.map(g=>g[0].x)};
  // linhas com marcador e sem marcador têm margens próprias; texto sem marcador encosta na margem do texto com marcador
- const mg=alinha(L.filter(l=>l.k)).map(x=>x+f*.95);alinha(L.filter(l=>!l.k&&!cen(l)));L.forEach(l=>{if(!l.k&&!cen(l)){const x=mg.find(x=>Math.abs(x-l.x)<PW*.022);if(x)l.x=x}});
- for(const l of L){let g=f;const c=cen(l),viz=L.filter(o=>o!=l&&o.y==l.y&&o.x>l.x).map(o=>o.x-8),lim=Math.min(PW-20,...viz);let w=lar(l,g);if(c)l.x=l.x+l.w/2-w/2;if(l.x+w>lim){if((lim-l.x)/w<.84&&!viz.length&&w<PW-44&&l.x>PW*.3)l.x=lim-w;else{g=Math.max(5,g*(lim-l.x)/w);w=lar(l,g)}}
+ if(!org){const mg=alinha(L.filter(l=>l.k)).map(x=>x+f*.95);alinha(L.filter(l=>!l.k&&!cen(l)));L.forEach(l=>{if(!l.k&&!cen(l)){const x=mg.find(x=>Math.abs(x-l.x)<PW*.022);if(x)l.x=x}})}
+ for(const l of L){let g=f;const c=cen(l),viz=L.filter(o=>o!=l&&(org?Math.abs(o.y-l.y)<f*.6:o.y==l.y)&&o.x>l.x).map(o=>o.x-8),lim=Math.min(PW-20,...viz);let w=lar(l,g);if(c)l.x=l.x+l.w/2-w/2;if(l.x+w>lim){if((lim-l.x)/w<.84&&!viz.length&&w<PW-44&&l.x>PW*.3)l.x=lim-w;else{g=Math.max(5,g*(lim-l.x)/w);w=lar(l,g)}}
   const b=l.y+g*.34;let x=l.x;l.ini=x+(l.k?g*.95:0);if(l.k){if(l.k=='v')ops.push(visto(x,b,g));else if(l.k=='o'||l.k=='b')caixa(ops,x,b,g,l);else ops.push({k:'t',x:x+(l.k=='•'?g*.12:0),y:b,f:g,t:l.k=='•'?'•':'–'});x+=g*.95}
   // palavra em dúvida: fundo amarelo
   const t=semMarca(l.t),re=/(\S+)\s*\[\?\]/g;let z;while((z=re.exec(l.t))){const an=semMarca(l.t.slice(0,z.index));ops.push({k:'r',x:x+larg(an,g)-1,y:b-g*.8,w:larg(z[1],g)+2,h:g*1.05})}
@@ -289,7 +291,7 @@ function monta(linhas,deitada){const PW=deitada?H:W,PH=deitada?W:H,ops=[],ch=lin
  for(const c of ch){const a=c.y/1000*PH,b=c.y2/1000*PH,x0=c.x/1000*PW,d=L.filter(l=>l.y>a-f*.6&&l.y<b+f*.6&&l.ini>x0-f&&l.x<x0+PW*.2).map(l=>l.ini),x=d.length?Math.min(...d)-7:x0,m=(a+b)/2,e=4;ops.push({k:'l',w:.8,p:[[x+e,a],[x+1,a+e],[x+1,m-e],[x-e+1,m],[x+1,m+e],[x+1,b-e],[x+e,b]]})}
  // marcador solto fica à esquerda da chave ou do texto que ele marca
  for(const l of soltos){const d=L.filter(o=>Math.abs(o.y-l.y)<f*2&&o.ini>l.x-f&&o.x<l.x+PW*.2).map(o=>o.ini),x=d.length?Math.min(l.x,Math.min(...d)-7-f):l.x,b=l.y+f*.34;if(l.k=='v')ops.push(visto(x,b,f));else if(l.k=='o'||l.k=='b')caixa(ops,x,b,f,l);else ops.push({k:'t',x:Math.max(8,x),y:b,f,t:l.k=='-'?'–':'•'})}
- return{w:PW,h:PH,ops:[...ops.filter(o=>o.k=='r'),...ops.filter(o=>o.k!='r')]}}
+ return{w:PW,h:PH,f,ops:[...ops.filter(o=>o.k=='r'),...ops.filter(o=>o.k!='r')]}}
 // rabiscos: pontos em quartos de ponto tipográfico, cada passo em duas letras
 const AB='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const reta=(p,a,b)=>{const x=b[0]-a[0],y=b[1]-a[1],n=x*x+y*y,t=n?Math.max(0,Math.min(1,((p[0]-a[0])*x+(p[1]-a[1])*y)/n)):0;return Math.hypot(p[0]-a[0]-t*x,p[1]-a[1]-t*y)};
@@ -309,7 +311,7 @@ const pdfT=t=>[...t.normalize('NFC')].map(c=>TR[c]||c).join('').split('').map(c=
 const rgb=c=>[1,3,5].map(i=>n2(parseInt(c.substr(i,2),16)/255)).join(' ');
 const curvaPdf=(P,H)=>{const f=p=>n2(p[0])+' '+n2(H-p[1]);if(P.length<3){const b=P[1]||[P[0][0]+.1,P[0][1]];return`${f(P[0])} m ${f(b)} l`}let a=meio(P[0],P[1]),s=`${f(P[0])} m ${f(a)} l`;for(let i=1;i<P.length-1;i++){const q=P[i],b=meio(q,P[i+1]),u=p=>[p[0]+(q[0]-p[0])*2/3,p[1]+(q[1]-p[1])*2/3];s+=` ${f(u(a))} ${f(u(b))} ${f(b)} c`;a=b}return s+` ${f(P[P.length-1])} l`};
 const pdf=F=>'0.106 0.114 0.149 rg 0.106 0.114 0.149 RG 1 J 1 j\n'+F.ops.filter(o=>o.k!='h').map(o=>{const s=o.k=='r'?`q 1 0.886 0.478 rg ${n2(o.x)} ${n2(F.h-o.y-o.h)} ${n2(o.w)} ${n2(o.h)} re f Q`:o.k=='c'?`${n2(o.w)} w ${curvaPdf(o.p,F.h)} S`:o.k=='l'?`${n2(o.w)} w ${o.p.map((p,i)=>`${n2(p[0])} ${n2(F.h-p[1])} ${i?'l':'m'}`).join(' ')} S`:`BT /F ${n2(o.f)} Tf ${n2(o.x)} ${n2(F.h-o.y)} Td (${pdfT(o.t)}) Tj ET`;return o.c?`q ${rgb(o.c)} rg ${rgb(o.c)} RG ${s} Q`:s}).join('\n');
-return{monta,svg,pdf,risca,grava,solta,curva,toca}})();
+return{larg,monta,svg,pdf,risca,grava,solta,curva,toca}})();
 // tela para organizar os itens da folha digitada e rabiscar nela
 const Editor=(()=>{
 const CORES=[['Preto','#1b1d26'],['Azul','#1d4ed8'],['Vermelho','#d0242f'],['Verde','#0f7a45']],LUZ=[['Amarelo','#fff07a'],['Azul','#b9e3ff'],['Rosa','#ffc9dd'],['Verde','#c6f2c0']];
@@ -317,63 +319,113 @@ const IC={arr:'M5 8h14M5 12h14M5 16h14',x:'M7 7l10 10M17 7 7 17',caneta:'M5 19l1
 const i=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]}"/></svg>`,esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const RE=/^([-–•*]|✓|✔|\[x\]|\[ \])\s*/i,med=a=>[...a].sort((x,y)=>x-y)[a.length>>1];
 const parte=t=>{const m=RE.exec(t);return m?{k:/^\[x\]/i.test(m[1])?'[x]':m[1]=='[ ]'?'[ ]':/[✓✔]/.test(m[1])?'✓':/[-–]/.test(m[1])?'-':'•',r:t.slice(m[0].length)}:{k:'',r:t}};
-// junta em um bloco a linha com marcador e as continuações dela, a chave e as linhas que ela abraça
-function blocos(linhas){const T=linhas.filter(l=>l.t!='{').sort((a,b)=>a.y-b.y||a.x-b.x),C=linhas.filter(l=>l.t=='{').sort((a,b)=>a.y-b.y);if(!T.length)return{top:60,h:36,B:[]};
- const dif=T.slice(1).map((l,n)=>l.y-T[n].y).filter(v=>v>12),h=dif.length?med(dif):36,B=[],feito=new Set();let ult=null;
- for(const l of T){if(feito.has(l))continue;const c=C.find(c=>!feito.has(c)&&l.y>=c.y-14&&l.y<=(c.y2||c.y)+14);
-  if(c){feito.add(c);const g=T.filter(o=>!feito.has(o)&&o.y>=c.y-14&&o.y<=(c.y2||c.y)+14);g.forEach(o=>feito.add(o));B.push(ult={L:[...g,c],m:null});continue}
-  feito.add(l);const p=parte(l.t),jun=ult&&ult.L.some(o=>o.t!='{'&&Math.abs(o.y-l.y)<12),cont=ult&&ult.m!=null&&!p.k&&!l.s&&l.x>ult.m+8&&l.y-ult.y<h*1.7;
-  if(jun||cont)ult.L.push(l);else B.push(ult={L:[l],m:p.k?l.x:null});ult.y=l.y}
- for(const c of C)if(!feito.has(c))B[B.length-1].L.push(c);
- const t=b=>Math.min(...b.L.map(l=>l.y)),f=b=>Math.max(...b.L.map(l=>l.y2||l.y));B.sort((a,b)=>t(a)-t(b));
- return{top:t(B[0]),h,B:B.map((b,n)=>({h:n<B.length-1?Math.max(12,t(B[n+1])-t(b)):f(b)-t(b)+h,L:b.L.map(({n:_,p,y,y2,...l})=>({...l,y:y-t(b),...(y2?{y2:y2-t(b)}:{})}))}))}}
-// de volta para linhas com lugar na página; se passar do fim da folha, aproxima tudo
-function linhas(P){const o=[];for(const g of P){let y=g.top;const s=[];for(const b of g.B){for(const l of b.L)if(l.t.trim())s.push({...l,p:g.p,y:y+l.y,...(l.y2!=null?{y2:y+l.y2}:{})});y+=b.h}
- const m=Math.max(...s.map(l=>l.y2||l.y)),k=m>970?(970-g.top)/(m-g.top):1;for(const l of s){l.y=Math.round(g.top+(l.y-g.top)*k);if(l.y2)l.y2=Math.round(g.top+(l.y2-g.top)*k);o.push(l)}}return o}
-function abre({folha,riscos,deitada,rascunho,guarda,salva,fecha}){
- let E;const novo=()=>{const n=Math.max(1,...folha.map(l=>+l.p||1),...riscos.map(r=>+r.p||1));return{P:Array.from({length:n},(_,k)=>({p:k+1,...blocos(folha.filter(l=>(+l.p||1)==k+1))})),R:riscos.map(r=>({...r}))}};
- const base=novo(),ini=JSON.stringify(base),iniL=JSON.stringify(linhas(base.P)),iniR=JSON.stringify(base.R);E=rascunho?JSON.parse(rascunho):novo();
- let modo='org',tool='caneta',cor=0,luz=0,zoom=1,pilha=[],orig=new WeakMap(),caneta=false;
+// uma folha vira caixas, uma por ideia: do marcador (ou começo da linha) até o fim da ideia, sem misturar colunas
+function blocos(linhas,PW,PH){const vazio={col:1,top:60,h:32,f:14,x:48,B:[]};let T=linhas.filter(l=>l.t!='{'&&l.t.trim()&&l.t.trim()!='|').map(l=>({...l,t:l.t.trim(),h0:l.y})).sort((a,b)=>a.y-b.y||a.x-b.x);const C=linhas.filter(l=>l.t=='{').map(l=>({...l,y2:l.y2||l.y}));if(!T.length)return vazio;
+ const f=Math.min(20,Math.max(9,Folha.monta(linhas,PW>PH).f||14)),txt=T.filter(l=>parte(l.t).r),cruza=(a,b)=>Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)>0,dif=txt.map(l=>{const n=txt.find(o=>o.y>l.y+12&&cruza(l,o));return n?n.y-l.y:0}).filter(Boolean),pronta=T.every(l=>l.b);let h=dif.length?med(dif):36;
+ // folha já organizada: o espaço é o que há entre o fim de uma ideia e o começo da seguinte
+ if(pronta){const v=txt.map((l,n)=>{const o=txt.slice(n+1).find(o=>cruza(l,o));return o&&o.b!=l.b&&!(l.s&&!parte(l.t).k)?o.y-l.y:0}).filter(Boolean);if(v.length)h=med(v)}
+ const x0=Math.min(...txt.map(l=>l.x)),y0=txt[0];
+ // seta ou risquinho sozinho ao lado de um texto faz parte dele
+ if(!pronta)T=T.filter(l=>{if(/[\p{L}\d]/u.test(l.t)||parte(l.t).k)return true;const v=txt.filter(o=>o!=l&&/[\p{L}\d]/u.test(o.t)&&o.x<l.x&&Math.abs(o.y-l.y)<h*.45).sort((a,b)=>b.x-a.x)[0];if(v)v.t+=' '+l.t;return!v});
+ // segunda coluna: textos que começam à direita do fim de outro texto da mesma altura
+ const tit=y0&&y0.s&&!parte(y0.t).k&&y0.x-x0>60?y0:null,dir=txt.filter(l=>l!=tit&&/[\p{L}\d]/u.test(l.t)&&l.x-x0>260&&txt.some(o=>o!=tit&&o!=l&&o.x-x0<200&&Math.abs(o.y-l.y)<h*.8&&o.x+o.w<=l.x+15)),corte=dir.length?Math.min(...dir.map(l=>l.x))-(pronta?20:60):1e9;
+ const B=[];let id=0;const caixa=(L,k,c)=>{const b={id:++id,k,t:L.map(l=>parte(l.t).r).join(' ').replace(/\s+/g,' ').trim(),c};if(L.some(l=>l.s))b.s=1;b.de=[Math.min(...L.map(l=>l.x)),Math.min(...L.map(l=>l.y)),Math.max(...L.map(l=>l.x+l.w)),Math.max(...L.map(l=>l.y))];B.push(b);return b};
+ if(tit){const L=pronta?T.filter(l=>l.b==tit.b):[tit],b=caixa(L,'',0);b.tit=1;T=T.filter(l=>!L.includes(l))}
+ for(const c of[0,1]){const A=T.filter(l=>(l.x>=corte)==!!c),K=C.filter(l=>(l.x>=corte)==!!c),feito=new Set();
+  if(pronta){for(const l of A){if(feito.has(l))continue;const L=A.filter(o=>o.b==l.b);L.forEach(o=>feito.add(o));caixa(L,parte(l.t).k,c)}continue}
+  const so=l=>parte(l.t).k&&!parte(l.t).r,G=[];let u=null;
+  for(const l of A){if(feito.has(l))continue;const ch=K.find(z=>!feito.has(z)&&l.y>=z.y-14&&l.y<=z.y2+14);
+   if(ch){feito.add(ch);const g=A.filter(o=>!feito.has(o)&&o.y>=ch.y-14&&o.y<=ch.y2+14);g.forEach(o=>feito.add(o));const t=g.filter(o=>!so(o)),m=g.find(o=>so(o))||t.find(o=>parte(o.t).k);if(t.length)G.push(u={L:t,k:m?parte(m.t).k:'',x:null,y:0});continue}
+   feito.add(l);const p=parte(l.t);if(so(l)){G.push(u={L:[],k:p.k,x:l.x,y:l.y});continue}
+   if(u&&!u.L.length&&!p.k&&Math.abs(l.y-u.y)<h*.6){u.L.push(l);u.y=l.y;continue}
+   // continuação: sem marcador, mais para dentro, logo abaixo, e a ideia de cima ainda não terminou em ponto
+   if(u&&u.L.length&&u.x!=null&&!p.k&&!l.s&&!/^[A-ZÀ-Ý]/.test(l.t)&&l.x>u.x+8&&l.y-u.y>12&&l.y-u.y<h*1.7&&!/[.!?;:]$/.test(u.L[u.L.length-1].t.replace(/\s*\[\?\]$/,''))){u.L.push(l);u.y=l.y;continue}
+   G.push(u={L:[l],k:p.k,x:p.k?l.x:null,y:l.y})}
+  for(const g of G)if(g.L.length)caixa(g.L,g.k,c)}
+ const e=v=>v/1000*PW;for(const b of B)b.de=b.de.map((v,i)=>v/1000*(i%2?PH:PW));
+ if(tit)B[0].x=e(tit.x+tit.w/2);return{col:dir.length?2:1,top:Math.min(100,Math.max(44,y0.y/1000*PH)),h:h/1000*PH,f,x:Math.min(96,Math.max(42,e(x0))),B}}
+// quebra o texto da ideia na largura da coluna, sem separar a palavra da marca de dúvida
+const quebra=(t,larg)=>{const o=[];let a='';for(const w of t.match(/\S+(?:\s+\[\?\])?/g)||[]){const n=a?a+' '+w:w;if(a&&Folha.larg(n,1)>larg){o.push(a);a=w}else a=n}if(a)o.push(a);return o};
+// põe as caixas na folha: colunas alinhadas, mesma letra e mesmo espaço; se não couber, aproxima e depois diminui
+function arruma(g,PW,PH){const vao=20,xs=g.col==2?[44,0]:[g.x],W=g.col==2?(PW-44-30-vao)/2:PW-g.x-30;if(g.col==2)xs[1]=44+W+vao;let r;
+ const poe=(f,passo)=>{const L=[],X=[],y=[0,0],lh=f*1.32;let fim=0;const uma=(b,x,y,w)=>{const k=b.k?f*.95:0,q=quebra(b.t,(w-k)/f);if(!q.length)q.push('');q.forEach((t,i)=>{if(t)L.push({x:x+(i?k:0),y:y+i*lh,w:Folha.larg(t.replace(/\s*\[\?\]/g,''),f)+(i?0:k),t:(!i&&b.k?b.k+' ':'')+t,id:b.id,...(b.s?{s:1}:{})})});const h=(q.length-1)*lh;fim=Math.max(fim,y+h);X.push({id:b.id,c:b.c,x:x-7,y:y-Math.min(passo*.5,f*.95),w:w+10,h:h+Math.min(passo,f*1.9),ax:x,ay:y});return h};
+  let t0=g.top;for(const b of g.B.filter(b=>b.tit)){const w=Math.min(PW-80,Folha.larg(b.t.replace(/\s*\[\?\]/g,''),f)+4),x=Math.max(40,Math.min(PW-30-w,(b.x||PW/2)-w/2));t0+=uma(b,x,t0,w)+Math.max(passo*1.1,f*2)}y[0]=y[1]=t0;
+  for(const b of g.B)if(!b.tit){const c=g.col==2?b.c:0;y[c]+=uma(b,xs[c],y[c],W)+passo}
+  return{L,X,f,passo,fim,xs,W,y}};
+ const p0=Math.min(2.5,Math.max(1.7,g.h/g.f));for(let f=g.f;;f*=.94){for(const p of[p0,2,1.7,1.5])if(p<=p0+.01){r=poe(f,f*p);if(r.fim<=PH*.968)return r}if(f<6)return r}}
+// todas as folhas em linhas para guardar; "b" diz quais linhas formam a mesma ideia
+function linhas(P,dim){const o=[];for(const g of P){const[w,h]=dim(g.p),r=arruma(g,w,h),n=new Map(g.B.map((b,i)=>[b.id,i+1]));for(const l of r.L)o.push({p:g.p,x:Math.round(l.x/w*1000),y:Math.min(1000,Math.round(l.y/h*1000)),w:Math.round(l.w/w*1000),t:l.t,...(l.s?{s:1}:{}),b:n.get(l.id)})}return o}
+function abre({folha,riscos,deitada,rascunho,guarda,salva,fecha,modo='org'}){
+ const dim=p=>deitada(p-1)?[841.89,595.28]:[595.28,841.89],np=Math.max(1,...folha.map(l=>+l.p||1),...riscos.map(r=>+r.p||1)),daFolha=p=>folha.filter(l=>(+l.p||1)==p);
+ const base={org:folha.length>0&&folha.every(l=>l.b),P:Array.from({length:np},(_,k)=>({p:k+1,...blocos(daFolha(k+1),...dim(k+1))})),R:riscos.map(r=>({...r}))};
+ const limpa=L=>L.map(({n,...l})=>l),cru=limpa(folha),iniR=JSON.stringify(base.R);let E=rascunho?JSON.parse(rascunho):JSON.parse(JSON.stringify(base)),ini=JSON.stringify(base);
+ let tool='caneta',cor=0,luz=0,zoom=1,pilha=[],caneta=false,sel=0;
  const antes=()=>{pilha.push(JSON.stringify(E));if(pilha.length>80)pilha.shift()},mudou=()=>{const s=JSON.stringify(E);guarda(s==ini?'':s);botoes()};
+ const acha=id=>{for(const g of E.P){const b=g.B.find(b=>b.id==id);if(b)return[g,b]}return[]};
+ // os rabiscos acompanham a caixa em que estão
+ const lugares=X=>X.P.flatMap(g=>{const[w,h]=dim(g.p);if(!X.org)return g.B.filter(b=>b.de).map(b=>({id:b.id,p:g.p,x:b.de[0]-8,y:b.de[1]-14,w:b.de[2]-b.de[0]+16,h:b.de[3]-b.de[1]+28,ax:b.de[0],ay:b.de[1]}));return arruma(g,w,h).X.map(q=>({...q,p:g.p}))});
+ const leva=(X,Y)=>{if(!X.R.length)return X.R;const A=lugares(X),D=new Map(lugares(Y).map(q=>[q.id,q]));return X.R.map(r=>{const Q=r.k=='t'?[[r.x/4,r.y/4-5],[r.x/4+Folha.larg(r.t,15),r.y/4-5]]:Folha.solta(r),mx=(Math.min(...Q.map(p=>p[0]))+Math.max(...Q.map(p=>p[0])))/2,my=(Math.min(...Q.map(p=>p[1]))+Math.max(...Q.map(p=>p[1])))/2;let m=null,md=26;for(const a of A){if(a.p!=r.p)continue;const d=Math.hypot(Math.max(a.x-mx,0,mx-a.x-a.w),Math.max(a.y-my,0,my-a.y-a.h));if(d<md){md=d;m=a}}const n=m&&D.get(m.id);if(!n)return r;const[w,h]=dim(n.p);return{...r,p:n.p,x:Math.round(Math.min(w*4,Math.max(0,r.x+(n.ax-m.ax)*4))),y:Math.round(Math.min(h*4,Math.max(0,r.y+(n.ay-m.ay)*4)))}})};
+ // toda mudança de ordem passa por aqui: guarda para desfazer, muda e leva os rabiscos junto
+ const muda=f=>{antes();const X=JSON.parse(JSON.stringify(E));f();E.R=leva(X,E);mudou();tela()};
+ const novoId=()=>Math.max(0,...E.P.flatMap(g=>g.B.map(b=>b.id)))+1;
  const d=document.createElement('div');d.id='ed';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-label','Folha digitada');
- d.innerHTML=`<header><button class="btn" data-e="sai">Cancelar</button><div class="vista" role="group" aria-label="O que fazer"><button data-modo="org">Organizar</button><button data-modo="ris">Rabiscar</button></div><button class="btn main" data-e="ok">Salvar</button></header><div class="ed-c"><div class="ed-l"></div><div class="ed-f"></div></div><footer></footer>`;
- document.body.append(d);document.documentElement.classList.add('preso');const q=s=>d.querySelector(s),lista=q('.ed-l'),area=q('.ed-f'),pe=q('footer');
- const folhas=()=>{const L=linhas(E.P);return E.P.map(g=>{const F=Folha.monta(L.filter(l=>l.p==g.p),deitada(g.p-1));return{p:g.p,F:Folha.risca(F,E.R.filter(r=>r.p==g.p))}})};
- const pinta=()=>{area.innerHTML=`<div class="ed-z" style="width:${zoom*100}%">${folhas().map(x=>`<div class="ed-p" data-p="${x.p}">${Folha.svg(x.F,'Folha digitada '+x.p)}</div>`).join('')}</div>`};
- const NOME={'':'Sem marca','•':'Bolinha','-':'Traço','✓':'Visto','[ ]':'Caixa vazia','[x]':'Caixa marcada'},cara=k=>k=='[ ]'?'<i class="cx"></i>':k=='[x]'?'<i class="cx sim"></i>':k=='-'?'–':k||'<i class="nada"></i>';
- const linhaH=(l,g,b,n)=>{const p=parte(l.t),solto=p.k&&!p.r.trim()&&!l.novo;return`<div class="ln${solto?' solto':''}"><button class="mk" data-mk="${g},${b},${n}" aria-label="${NOME[p.k]}. Tocar troca a marca">${cara(p.k)}</button>${solto?'<span>marca do grupo</span>':`<input class="txt" data-tx="${g},${b},${n}" value="${esc(p.r)}" aria-label="Texto do item" autocomplete="off">`}</div>`};
- const cartoes=()=>{const r=lista.scrollTop;lista.innerHTML=(E.R.length?'<p class="note">Os rabiscos não acompanham os itens. Se mudar a ordem, confira a folha depois.</p>':'')+`<div class="row"><button class="btn" data-e="caixas">Caixinha em tudo</button><button class="btn" data-e="feitos">Feitos para o fim</button></div><div id="ed-i">`+E.P.map((g,a)=>(E.P.length>1?`<h3 data-g="${a}">Folha ${a+1}</h3>`:'')+g.B.map((b,c)=>`<div class="it" data-it="${a},${c}"><button class="alca" data-pega aria-label="Arrastar. No teclado, setas para cima e para baixo">${i('arr')}</button><div>${b.L.map((l,n)=>l.t=='{'?'':linhaH(l,a,c,n)).join('')}</div><button class="tira" data-some="${a},${c}" aria-label="Tirar item">${i('x')}</button></div>`).join('')).join('')+`</div><button class="btn" data-e="novo">${i('mais')}Adicionar item</button>`;lista.scrollTop=r};
- const rodape=()=>{pe.innerHTML=modo=='org'?`<button class="btn" data-e="desfaz">${i('volta')}Desfazer</button><span class="note">Segure nas três linhas para arrastar. Toque na marca para virar caixinha e pôr o visto.</span>`:`<div class="fer" role="group" aria-label="Ferramenta">${[['caneta','Fina'],['grossa','Grossa'],['luz','Marca-texto'],['borracha','Borracha'],['texto','Texto']].map(([k,t])=>`<button data-tool="${k}" aria-pressed="${tool==k}">${i(k)}${t}</button>`).join('')}</div>${tool=='texto'?'<input class="txt" id="ed-t" placeholder="Digite aqui e toque na folha" aria-label="Texto para pôr na folha" maxlength="200" autocomplete="off">':''}<div class="fer2">${tool=='borracha'?'<span class="note">Passe sobre o risco para apagar.</span>':(tool=='luz'?LUZ:CORES).map(([n,c],k)=>`<button class="cor" data-cor="${k}" style="--c:${c}" aria-label="${n}" aria-pressed="${(tool=='luz'?luz:cor)==k}"></button>`).join('')}<span class="abre"></span><button class="btn" data-e="menos" aria-label="Diminuir">${i('menos')}</button><button class="btn" data-e="mais" aria-label="Ampliar">${i('mais')}</button><button class="btn" data-e="desfaz" aria-label="Desfazer">${i('volta')}</button></div>`;botoes()};
+ d.innerHTML=`<header><button class="btn" data-e="sai">Cancelar</button><div class="vista" role="group" aria-label="O que fazer"><button data-modo="org">Organizar</button><button data-modo="ris">Rabiscar</button></div><button class="btn main" data-e="ok">Salvar</button></header><div class="ed-b"></div><div class="ed-f"></div><footer></footer>`;
+ document.body.append(d);document.documentElement.classList.add('preso');const q=s=>d.querySelector(s),barra=q('.ed-b'),area=q('.ed-f'),pe=q('footer');
+ const agora=()=>E.org?linhas(E.P,dim):cru,folhas=()=>{const L=agora();return E.P.map(g=>({p:g.p,F:Folha.risca(Folha.monta(L.filter(l=>(+l.p||1)==g.p),deitada(g.p-1)),E.R.filter(r=>r.p==g.p))}))};
+ const pinta=()=>{const x=area.scrollLeft,y=area.scrollTop;area.innerHTML=`<div class="ed-z" style="width:${zoom*100}%">${folhas().map(x=>`<div class="ed-p" data-p="${x.p}">${Folha.svg(x.F,'Folha digitada '+x.p)}${modo=='org'?caixas(x.p):''}</div>`).join('')}</div>`;area.scrollLeft=x;area.scrollTop=y};
+ const caixas=p=>{const g=E.P[p-1],[w,h]=dim(p),r=arruma(g,w,h),n=v=>v.toFixed(2)+'%';return(g.col==2?`<i class="meio" style="left:${n((r.xs[1]-13)/w*100)}"></i>`:'')+r.X.map(q=>{const b=g.B.find(b=>b.id==q.id);return`<div class="bx${sel==q.id?' sel':''}${ar&&ar.id==q.id&&ar.vai?' cai':''}" tabindex="0" role="button" data-bx="${q.id}" aria-label="${esc(b.t||'Item vazio')}. Setas mudam de lugar, Enter edita" style="left:${n(q.x/w*100)};top:${n(q.y/h*100)};width:${n(q.w/w*100)};height:${n(q.h/h*100)}"></div>`}).join('')};
+ const seg=(L,v,at)=>`<div class="vista" role="group">${L.map(([k,t,a])=>`<button data-${at}="${k}" aria-pressed="${k==v}"${a?` aria-label="${a}"`:''}>${t}</button>`).join('')}</div>`;
+ const comum=()=>E.P.flatMap(g=>g.B.filter(b=>!b.tit&&!(b.s&&!b.k))),tudoCaixa=()=>{const c=comum();return c.length&&c.every(b=>/\[/.test(b.k))};
+ const topo=()=>{barra.hidden=modo!='org';if(modo=='org')barra.innerHTML=seg([[1,'1 coluna'],[2,'2 colunas']],E.P.some(g=>g.col==2)?2:1,'col')+`<button class="btn" data-e="caixas">${tudoCaixa()?'Tirar caixinhas':'Caixinha em tudo'}</button><button class="btn" data-e="feitos">Feitos para o fim</button><button class="btn" data-e="novo">${i('mais')}Item</button>`};
+ const NOME=[['','Sem'],['•','•','Bolinha'],['[ ]','<i class="cx"></i>','Caixinha vazia'],['[x]','<i class="cx sim"></i>','Caixinha com visto']];
+ const rodape=()=>{const b=modo=='org'&&acha(sel)[1];d.classList.toggle('tem',!!b);
+  pe.innerHTML=modo=='org'?(b?`<div class="ed-s"><textarea class="txt" id="ed-x" rows="2" maxlength="400" aria-label="Texto da ideia" placeholder="Escreva a ideia">${esc(b.t)}</textarea><div class="row">${seg(NOME,b.k=='✓'?'[x]':b.k=='-'?'•':b.k,'mk')}<button class="btn" data-e="solta">Fechar</button><button class="btn" data-e="divide">Dividir no cursor</button><button class="btn" data-e="junta">Juntar à de cima</button><button class="btn" data-e="some">Tirar</button></div></div>`:`<button class="btn" data-e="desfaz">${i('volta')}Desfazer</button><span class="note">Arraste a ideia para onde quiser. Toque nela para editar.</span>`):`<div class="fer" role="group" aria-label="Ferramenta">${[['caneta','Fina'],['grossa','Grossa'],['luz','Marca-texto'],['borracha','Borracha'],['texto','Texto']].map(([k,t])=>`<button data-tool="${k}" aria-pressed="${tool==k}">${i(k)}${t}</button>`).join('')}</div>${tool=='texto'?'<input class="txt" id="ed-t" placeholder="Digite aqui e toque na folha" aria-label="Texto para pôr na folha" maxlength="200" autocomplete="off">':''}<div class="fer2">${tool=='borracha'?'<span class="note">Passe sobre o risco para apagar.</span>':(tool=='luz'?LUZ:CORES).map(([n,c],k)=>`<button class="cor" data-cor="${k}" style="--c:${c}" aria-label="${n}" aria-pressed="${(tool=='luz'?luz:cor)==k}"></button>`).join('')}<span class="abre"></span><button class="btn" data-e="menos" aria-label="Diminuir">${i('menos')}</button><button class="btn" data-e="mais" aria-label="Ampliar">${i('mais')}</button><button class="btn" data-e="desfaz" aria-label="Desfazer">${i('volta')}</button></div>`;botoes()};
  const botoes=()=>{d.querySelectorAll('[data-e=desfaz]').forEach(b=>b.disabled=!pilha.length)};
- const tudo=()=>{d.dataset.modo=modo;d.querySelectorAll('[data-modo]').forEach(b=>b.tagName=='BUTTON'&&b.setAttribute('aria-pressed',b.dataset.modo==modo));if(modo=='org'){zoom=1;cartoes()}pinta();rodape()};
- const troca=(l,k)=>{const p=parte(l.t);if(!orig.has(l))orig.set(l,/\[/.test(p.k)?'•':p.k);l.t=(k?k+' ':'')+p.r},gira=l=>{const k=parte(l.t).k;troca(l,k=='[ ]'?'[x]':k=='[x]'?(orig.has(l)?orig.get(l):'•'):'[ ]')};
- const pega=s=>{const[a,b,n]=s.split(',').map(Number);return n==null?E.P[a].B[b]:E.P[a].B[b].L[n]},marca1=b=>b.L.find(l=>l.t!='{'&&parte(l.t).k)||b.L.find(l=>l.t!='{');
- const sair=()=>{removeEventListener('resize',pinta);document.documentElement.classList.remove('preso');d.remove()};
+ const tela=()=>{topo();pinta();rodape()};
+ // ao entrar em Organizar, as ideias já aparecem alinhadas
+ const tudo=()=>{d.dataset.modo=modo;d.querySelectorAll('header [data-modo]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.modo==modo));sel=0;if(modo=='org'&&!E.org){const X=JSON.parse(JSON.stringify(E));E.org=true;E.R=leva(X,E);if(!pilha.length&&!rascunho)ini=JSON.stringify(E)}tela()};
+ const sair=()=>{removeEventListener('resize',pinta);document.documentElement.classList.remove('preso');if(ar&&ar.el)ar.el.remove();d.remove()};
  const zoomPara=(z,cx=area.clientWidth/2,cy=area.clientHeight/2)=>{z=Math.min(4,Math.max(1,z));const x=(area.scrollLeft+cx)/zoom,y=(area.scrollTop+cy)/zoom;zoom=z;area.firstChild.style.width=z*100+'%';area.scrollLeft=x*z-cx;area.scrollTop=y*z-cy};
+ const aviso=t=>{const n=q('#ed-x');let a=q('.ed-s .note');if(!a){a=document.createElement('p');a.className='note';n.after(a)}a.textContent=t;n.focus()};
+ const escolhe=id=>{sel=id;pinta();rodape()};
  d.addEventListener('click',async e=>{const x=e.target.closest('button');if(!x)return;const k=x.dataset;e.stopPropagation();
   if(k.modo){modo=k.modo;tudo()}else if(k.tool){tool=k.tool;rodape();if(tool=='texto')q('#ed-t').focus()}else if(k.cor){tool=='luz'?luz=+k.cor:cor=+k.cor;const t=q('#ed-t')&&q('#ed-t').value;rodape();if(t)q('#ed-t').value=t}
-  else if(k.mk){antes();const l=pega(k.mk);gira(l);const p=parte(l.t).k;x.innerHTML=cara(p);x.setAttribute('aria-label',NOME[p]+'. Tocar troca a marca');mudou();pinta()}
-  else if(k.some){antes();const[a,b]=k.some.split(',');E.P[a].B.splice(b,1);mudou();cartoes();pinta()}
-  else if(k.e=='desfaz'){if(!pilha.length)return;E=JSON.parse(pilha.pop());orig=new WeakMap();mudou();if(modo=='org')cartoes();pinta()}
-  else if(k.e=='novo'){antes();const g=E.P[E.P.length-1],u=g.B[g.B.length-1],m=u&&marca1(u),kk=m?parte(m.t).k:'•';g.B.push({h:g.h,L:[{x:m?m.x:80,y:0,w:300,novo:1,t:kk=='[x]'||kk=='✓'?'[ ] ':kk?kk+' ':'• '}]});mudou();cartoes();lista.scrollTop=1e6;const c=[...lista.querySelectorAll('[data-tx]')].pop();c.focus()}
-  else if(k.e=='caixas'){antes();for(const g of E.P)for(const b of g.B){const l=marca1(b),p=parte(l.t).k;if(p&&!/\[/.test(p))troca(l,p=='✓'?'[x]':'[ ]')}mudou();cartoes();pinta()}
-  else if(k.e=='feitos'){antes();for(const g of E.P){const f=b=>/x|✓/.test(parte(marca1(b).t).k);g.B=[...g.B.filter(b=>!f(b)),...g.B.filter(f)]}mudou();cartoes();pinta()}
+  else if(k.col){const c=+k.col;if(E.P.every(g=>g.col==c))return;muda(()=>{for(const g of E.P){if(g.col==c)continue;g.col=c;const S=g.B.filter(b=>!b.tit);if(c==1){g.B=[...g.B.filter(b=>b.tit),...S.filter(b=>!b.c),...S.filter(b=>b.c)];g.B.forEach(b=>b.c=0)}else S.forEach((b,n)=>b.c=n<Math.ceil(S.length/2)?0:1)}})}
+  else if('mk'in k){const[,b]=acha(sel);if(b)muda(()=>b.k=k.mk)}
+  else if(k.e=='some'){const[g,b]=acha(sel);if(b)muda(()=>{g.B=g.B.filter(z=>z!=b);sel=0})}
+  else if(k.e=='solta')escolhe(0);
+  else if(k.e=='divide'){const[g,b]=acha(sel),n=q('#ed-x').selectionStart,A=b.t.slice(0,n).trim(),Z=b.t.slice(n).trim();if(!A||!Z)return aviso('Toque no texto, no ponto em que a ideia deve ser dividida, e clique de novo.');muda(()=>{const nv={id:novoId(),k:b.k=='[x]'?'[x]':b.k,t:Z,c:b.c};b.t=A;g.B.splice(g.B.indexOf(b)+1,0,nv)})}
+  else if(k.e=='junta'){const[g,b]=acha(sel),A=g.B.slice(0,g.B.indexOf(b)).filter(z=>z.c==b.c&&!z.tit).pop();if(!A||b.tit)return aviso('Não há ideia acima desta na coluna.');muda(()=>{A.t=(A.t+' '+b.t).trim();g.B=g.B.filter(z=>z!=b);sel=A.id})}
+  else if(k.e=='desfaz'){if(!pilha.length)return;E=JSON.parse(pilha.pop());if(modo=='org'&&!E.org)E.org=true;if(!acha(sel)[1])sel=0;mudou();tela()}
+  else if(k.e=='novo'){const[g0,b0]=acha(sel),g=g0||E.P[E.P.length-1],u=b0&&!b0.tit?b0:g.B.filter(b=>!b.tit&&!b.c).pop(),id=novoId();muda(()=>{g.B.splice(u?g.B.indexOf(u)+1:g.B.length,0,{id,k:u?(u.k=='[x]'||u.k=='✓'?'[ ]':u.k):'•',t:'',c:u?u.c:0});sel=id});q('.bx.sel').scrollIntoView({block:'nearest'});q('#ed-x').focus()}
+  else if(k.e=='caixas'){const t=tudoCaixa();muda(()=>comum().forEach(b=>b.k=t?(b.k=='[x]'?'✓':'•'):/x|✓/.test(b.k)?'[x]':'[ ]'))}
+  else if(k.e=='feitos')muda(()=>{for(const g of E.P){const f=b=>/x|✓/.test(b.k);g.B=[...g.B.filter(b=>!f(b)),...g.B.filter(f)]}});
   else if(k.e=='mais'||k.e=='menos')zoomPara(zoom*(k.e=='mais'?1.4:1/1.4));
   else if(k.e=='sai'){if(JSON.stringify(E)!=ini&&!k.sure){k.sure=1;x.textContent='Descartar?';x.classList.add('risk');setTimeout(()=>{delete k.sure;x.textContent='Cancelar';x.classList.remove('risk')},4000);return}guarda('');sair();fecha()}
-  else if(k.e=='ok'){const L=linhas(E.P).map(({novo,...l})=>l),m={};if(JSON.stringify(L)!=iniL)m.folha=L;if(JSON.stringify(E.R)!=iniR)m.riscos=E.R;if(JSON.stringify(E.R).length>45000){x.textContent='Rabiscos demais';setTimeout(()=>x.textContent='Salvar',3000);return}
+  else if(k.e=='ok'){const L=agora(),m={};if(JSON.stringify(L)!=JSON.stringify(cru))m.folha=L;if(JSON.stringify(E.R)!=iniR)m.riscos=E.R;if(JSON.stringify(E.R).length>45000){x.textContent='Rabiscos demais';setTimeout(()=>x.textContent='Salvar',3000);return}
    if(!Object.keys(m).length){guarda('');sair();return fecha()}x.disabled=true;x.textContent='Salvando';try{await salva(m);guarda('');sair();fecha(1)}catch(z){x.disabled=false;x.textContent="Salvar"}}});
- // texto do item
- let txt=null;d.addEventListener('focusin',e=>{if(e.target.dataset.tx)txt=0});
- d.addEventListener('input',e=>{const s=e.target.dataset.tx;if(!s)return;if(!txt){antes();txt=1}const l=pega(s),p=parte(l.t),v=e.target.value.replace(/^\s*(\[x\]|\[ \]|[•✓✔{])\s*/i,''),a=p.r.length;if(a>3&&v.length>3)l.w=Math.min(1000,Math.max(10,l.w*v.length/a));else if(v.length>3)l.w=Math.min(900,v.length*14);l.t=(p.k?p.k+' ':'')+v;mudou();pinta()});
- d.addEventListener('keydown',e=>{e.stopPropagation();if(e.key=='Enter'&&e.target.dataset.tx){e.preventDefault();q('[data-e=novo]').click()}
-  const it=e.target.closest('[data-pega]')&&e.target.closest('.it');if(it&&/^Arrow(Up|Down)$/.test(e.key)){e.preventDefault();const up=e.key=='ArrowUp',o=up?it.previousElementSibling:it.nextElementSibling;if(!o||(up&&o.dataset.g=='0'))return;up?o.before(it):o.after(it);const n=[...lista.querySelectorAll('.it')].indexOf(it);ordem();lista.querySelectorAll('[data-pega]')[n].focus()}
-  if(e.key=='Tab'){const f=[...d.querySelectorAll('button:not(:disabled),input')].filter(z=>z.offsetParent),a=f[0],z=f[f.length-1];if(e.shiftKey&&document.activeElement==a){e.preventDefault();z.focus()}else if(!e.shiftKey&&document.activeElement==z){e.preventDefault();a.focus()}}});
- // nova ordem, lida da tela
- const ordem=()=>{antes();const N=E.P.map(()=>[]);let a=0;for(const x of q('#ed-i').children){if(x.dataset.g)a=+x.dataset.g;else N[a].push(pega(x.dataset.it))}E.P.forEach((g,n)=>g.B=N[n]);mudou();cartoes();pinta()};
- let ar=null;lista.addEventListener('pointerdown',e=>{const h=e.target.closest('[data-pega]');if(!h||e.button)return;e.preventDefault();const it=h.closest('.it');h.setPointerCapture(e.pointerId);ar={it,y:e.clientY,at:e.clientY,s:lista.scrollTop,id:e.pointerId,mexeu:0};it.classList.add('voa');const rola=()=>{if(!ar)return;const r=lista.getBoundingClientRect(),v=ar.at<r.top+60?-9:ar.at>r.bottom-60?9:0;if(v){lista.scrollTop+=v;anda()}requestAnimationFrame(rola)};rola()});
- const anda=()=>{const{it}=ar;let dy=ar.at-ar.y+lista.scrollTop-ar.s;it.style.transform=`translateY(${dy}px)`;for(;;){const r=it.getBoundingClientRect(),m=r.top+r.height/2,a=it.previousElementSibling,b=it.nextElementSibling,c=z=>{const k=z.getBoundingClientRect();return k.top+k.height/2},t0=it.offsetTop;if(a&&a.dataset.g!='0'&&m<c(a))a.before(it);else if(b&&m>c(b))b.after(it);else break;const dif=it.offsetTop-t0;ar.y+=dif;dy-=dif;ar.mexeu=1;it.style.transform=`translateY(${dy}px)`}};
- lista.addEventListener('pointermove',e=>{if(ar&&e.pointerId==ar.id){ar.at=e.clientY;anda()}});
- for(const t of['pointerup','pointercancel'])lista.addEventListener(t,e=>{if(!ar||e.pointerId!=ar.id)return;const{it,mexeu}=ar;ar=null;it.classList.remove('voa');it.style.transform='';if(mexeu)ordem()});
+ // texto da ideia escolhida
+ let txt=0;d.addEventListener('focusin',e=>{if(e.target.id=='ed-x')txt=0});
+ d.addEventListener('input',e=>{if(e.target.id!='ed-x')return;const[,b]=acha(sel);if(!b)return;if(!txt){antes();txt=1}const X=JSON.parse(JSON.stringify(E));b.t=e.target.value.replace(/\s+/g,' ').trimStart();E.R=leva(X,E);mudou();pinta()});
+ // leva a caixa para outro lugar: folha, coluna e posição entre as outras
+ const poe=(id,p,c,n)=>{const[g,b]=acha(id),t=E.P[p-1];g.B=g.B.filter(z=>z!=b);delete b.tit;b.c=t.col==2?c:0;const V=t.B.filter(z=>!z.tit&&(t.col==1||z.c==b.c)),a=V[n];t.B.splice(a?t.B.indexOf(a):t.B.length,0,b)};
+ d.addEventListener('keydown',e=>{e.stopPropagation();const x=e.target.dataset&&e.target.dataset.bx;
+  if(x&&e.key=='Enter'){e.preventDefault();escolhe(+x);q('#ed-x').focus()}
+  else if(x&&/^Arrow/.test(e.key)){e.preventDefault();const[g,b]=acha(x),V=g.B.filter(z=>!z.tit&&z.c==b.c),n=V.indexOf(b),lado=/Left|Right/.test(e.key);if(b.tit)return;let c=b.c,m=n+(e.key=='ArrowUp'?-1:1);if(lado){c=e.key=='ArrowRight'?1:0;if(g.col!=2||c==b.c)return;m=n}if(m<0||(!lado&&m>=V.length))return;muda(()=>poe(+x,g.p,c,m));q(`[data-bx="${x}"]`).focus()}
+  else if(e.target.id=='ed-x'&&e.key=='Enter'){e.preventDefault();e.target.blur();escolhe(0)}
+  if(e.key=='Tab'){const f=[...d.querySelectorAll('button:not(:disabled),input,textarea,[tabindex]')].filter(z=>z.offsetParent),a=f[0],z=f[f.length-1];if(e.shiftKey&&document.activeElement==a){e.preventDefault();z.focus()}else if(!e.shiftKey&&document.activeElement==z){e.preventDefault();a.focus()}}});
+ // arrastar na folha: a caixa segue o dedo e as outras abrem espaço
+ let ar=null;const larga=()=>{if(ar&&ar.el)ar.el.remove();ar=null};
+ const alvo=()=>{const F=[...area.querySelectorAll('.ed-p')];let f=F[0],md=1e9;for(const z of F){const r=z.getBoundingClientRect(),k=Math.max(r.top-ar.Y,0,ar.Y-r.bottom);if(k<md){md=k;f=z}}const p=+f.dataset.p,[w,h]=dim(p),r=f.getBoundingClientRect(),y=(ar.Y-ar.dy-r.top)/r.height*h,x=(ar.X-r.left)/r.width*w,g=ar.S[p-1],c=g.col==2&&x>g.r.xs[1]-10?1:0,V=g.r.X.filter(q=>!g.tit.has(q.id)&&(g.col==1||q.c==c));return[p,c,V.filter(q=>q.y+q.h/2<y).length]};
+ const comeca=()=>{const el=area.querySelector(`[data-bx="${ar.id}"]`),r=el.getBoundingClientRect(),s=el.closest('.ed-p').querySelector('svg'),v=s.viewBox.baseVal,R=s.getBoundingClientRect(),z=v.width/R.width,g=document.createElement('div');g.className='voa2';g.style.cssText=`left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;const c=s.cloneNode(true);c.setAttribute('viewBox',`${(r.left-R.left)*z} ${(r.top-R.top)*z} ${r.width*z} ${r.height*z}`);c.removeAttribute('class');g.append(c);d.append(g);ar.el=g;ar.vai=1;ar.antes=JSON.stringify(E);ar.dy=ar.y-(r.top+r.height/2);sel=0;rodape();
+  ar.S=E.P.map(g=>{const s={...g,B:g.B.filter(b=>b.id!=ar.id)};return{col:g.col,tit:new Set(s.B.filter(b=>b.tit).map(b=>b.id)),r:arruma(s,...dim(g.p))}});const rola=()=>{if(!ar)return;const r=area.getBoundingClientRect(),v=ar.Y<r.top+26?-7:ar.Y>r.bottom-26?7:0;if(v){area.scrollTop+=v;segue()}requestAnimationFrame(rola)};rola()};
+ const segue=()=>{ar.el.style.transform=`translate(${ar.X-ar.x}px,${ar.Y-ar.y}px) scale(1.03)`;const t=alvo(),s=t.join();if(s==ar.t)return;ar.t=s;const X=JSON.parse(ar.antes);E=JSON.parse(ar.antes);poe(ar.id,...t);E.R=leva(X,E);pinta()};
+ area.addEventListener('pointerdown',e=>{if(modo!='org'||e.button)return;if(e.pointerType=='touch')dedos.set(e.pointerId,[e.clientX,e.clientY]);if(dedos.size==2){if(ar&&ar.vai){E=JSON.parse(ar.antes);larga();tela()}ar=null;const[a,b]=[...dedos.values()],r=area.getBoundingClientRect();pin={d:Math.hypot(a[0]-b[0],a[1]-b[1]),z:zoom,x:(a[0]+b[0])/2-r.left,y:(a[1]+b[1])/2-r.top};return}
+  const x=e.target.closest('.bx');if(!x||ar||pin){if(!x&&sel)escolhe(0);return}ar={id:+x.dataset.bx,pid:e.pointerId,x:e.clientX,y:e.clientY,X:e.clientX,Y:e.clientY};try{area.setPointerCapture(e.pointerId)}catch(_){}});
+ area.addEventListener('pointermove',e=>{if(modo!='org'||!ar||e.pointerId!=ar.pid||pin)return;ar.X=e.clientX;ar.Y=e.clientY;if(!ar.vai){if(Math.hypot(ar.X-ar.x,ar.Y-ar.y)<6)return;comeca()}segue()});
+ for(const t of['pointerup','pointercancel'])area.addEventListener(t,e=>{if(modo!='org'||!ar||e.pointerId!=ar.pid)return;const a=ar;larga();if(a.vai){if(t=='pointercancel')E=JSON.parse(a.antes);else if(JSON.stringify(E)!=a.antes){pilha.push(a.antes);mudou()}tela();return}if(t!='pointerup')return;
+  // toque: na caixinha põe ou tira o visto; no resto, abre para editar
+  const[g,b]=acha(a.id),r=area.querySelector(`[data-bx="${a.id}"]`).getBoundingClientRect(),R=area.querySelector(`[data-p="${g.p}"]`).getBoundingClientRect(),w=dim(g.p)[0],f=arruma(g,...dim(g.p)).f;if(/\[/.test(b.k)&&(a.x-r.left)/R.width*w<7+f*1.3)muda(()=>b.k=b.k=='[x]'?'[ ]':'[x]');else escolhe(a.id)});
  // caneta, marca-texto, borracha e texto; dois dedos movem e ampliam
  const dedos=new Map();let tr=null,pin=null,apaga=0;const ponto=(e,s)=>{const r=s.getBoundingClientRect(),v=s.viewBox.baseVal;return[Math.min(v.width,Math.max(0,(e.clientX-r.left)/r.width*v.width)),Math.min(v.height,Math.max(0,(e.clientY-r.top)/r.height*v.height))]};
  const NS='http://www.w3.org/2000/svg',borra=(e)=>{const s=tr.s,[x,y]=ponto(e,s),n=E.R.length,raio=7/Math.sqrt(zoom);const[u,v]=tr.ult||[x,y],k=Math.max(1,Math.ceil(Math.hypot(x-u,y-v)/raio));tr.ult=[x,y];const R=E.R.filter(r=>{if(r.p==tr.p)for(let i=1;i<=k;i++)if(Folha.toca(r,u+(x-u)*i/k,v+(y-v)*i/k,raio))return false;return true});if(R.length!=n){if(!apaga){antes();apaga=1}E.R=R;const z=folhas().find(f=>f.p==tr.p),o=document.createElement('div');o.innerHTML=Folha.svg(z.F,'Folha digitada '+z.p);tr.s.replaceChildren(...o.firstChild.childNodes)}};
@@ -388,8 +440,8 @@ function abre({folha,riscos,deitada,rascunho,guarda,salva,fecha}){
  for(const t of['pointerup','pointercancel'])area.addEventListener(t,e=>{dedos.delete(e.pointerId);if(pin){if(!dedos.size)pin=null;return}if(!tr||e.pointerId!=tr.id)return;const z=tr;tr=null;
   if(z.at){if(t!='pointerup')return;const c=q('#ed-t'),v=c.value.trim();if(!v){c.focus();return}antes();E.R.push({p:z.p,k:'t',c:cor,x:Math.round(z.at[0]*4),y:Math.round((z.at[1]+4)*4),t:v});c.value='';mudou();pinta();return}
   if(tool=='borracha'){if(apaga)mudou();return}if(t=='pointercancel'){z.el.remove();return}antes();E.R.push({p:z.p,k:tool=='luz'?'m':tool=='grossa'?'g':'c',c:tool=='luz'?luz:cor,...Folha.grava(z.pts)});mudou();pinta()});
- tudo();q('[data-modo=org]').focus();return{sair}}
-return{abre,blocos,linhas,CORES,LUZ}})();
+ addEventListener('resize',pinta);tudo();q(`header [data-modo=${modo}]`).focus();return{sair}}
+return{abre,blocos,linhas,arruma,CORES,LUZ}})();
 
 // Ajuste das bordas em tela cheia: arrasta canto ou lado inteiro, com lupa
 const Bordas=(()=>{
@@ -504,21 +556,21 @@ let cheio=false,adiantando=false;
 // adianta, um de cada vez, os documentos mais recentes, para abrirem nítidos na hora
 async function adianta(){if(adiantando||cheio||(navigator.connection&&navigator.connection.saveData))return;adiantando=true;try{const ids=sorted(D).filter(d=>!d.pend).slice(0,60).map(d=>d.id),tem=await BD.nomes('p:');for(const k of tem)if(!D.some(d=>'p:'+d.id==k))BD.tira(k);for(const i of ids){if(cheio||document.hidden||!chave)break;if(!tem.includes('p:'+i)&&!cache[i]&&D.some(d=>d.id==i))await baixa(i)}}catch(e){console.warn(e)}adiantando=false}
 async function abrir(id){try{if(!cache[id]){const b=await BD.pega('p:'+id)||await baixa(id);cache[id]={p:PDF.pages(b),b}}if(cur!='doc-'+id)return;const d=D.find(x=>x.id==id),A=cache[id].p.map((u,i)=>`<img src="${u}" draggable="false" alt="Página ${i+1}">`),F=digitadas(d).map((f,i)=>Folha.svg(f,'Folha digitada '+(i+1))),t=[...A,...F];
- $('pgs').innerHTML=t.length<2?t.join(''):`${F.length?`<div class="vista" role="group" aria-label="Versão"><button data-vista="0" aria-pressed="true">Manuscrito</button><button data-vista="${A.length}" aria-pressed="false">Digitada</button></div>`:''}<div class="trilho" id="trilho" tabindex="0" aria-label="Arraste para o lado para trocar de página">${t.map(x=>`<div>${x}</div>`).join('')}</div><p class="conta" id="conta"></p>${F.length?`<button class="btn mexe" data-mexe="${id}">${I('caneta')}Organizar e rabiscar</button>`:''}`;
+ $('pgs').innerHTML=t.length<2?t.join(''):`${F.length?`<div class="vista" role="group" aria-label="Versão"><button data-vista="0" aria-pressed="true">Manuscrito</button><button data-vista="${A.length}" aria-pressed="false">Digitada</button></div>`:''}<div class="trilho" id="trilho" tabindex="0" aria-label="Arraste para o lado para trocar de página">${t.map(x=>`<div>${x}</div>`).join('')}</div><p class="conta" id="conta"></p>${F.length?`<div class="mexe"><button class="btn" data-mexe="${id}" data-em="org">${I('lista')}Organizar</button><button class="btn" data-mexe="${id}" data-em="ris">${I('caneta')}Rabiscar</button></div>`:''}`;
  $('pgs').classList.toggle('com',t.length>1);if(t.length>1){trilho(A.length,t.length);if(naDig&&F.length){const x=$('trilho');x.scrollLeft=A.length*x.clientWidth}}naDig=false;$('envia').disabled=false}catch(e){fail(e)}}
 // linhas digitadas de um documento, uma folha A4 por página do papel
 const deitada=(d,i)=>{const f=cache[d.id]&&(cache[d.id].f=cache[d.id].f||PDF.fotos(cache[d.id].b).map(x=>x.w>x.h))||[];return!!f[i]};
 const digitadas=d=>{const n=Math.max(0,...d.dig.map(l=>+l.p||1),...d.ris.map(r=>+r.p||1)),o=[];for(let p=1;p<=n;p++){const l=d.dig.filter(l=>(+l.p||1)==p),r=d.ris.filter(r=>r.p==p);if(l.length||r.length)o.push(Folha.risca(Folha.monta(l,deitada(d,p-1)),r))}return o};
 // organizar e rabiscar: tela própria; o que não foi salvo fica guardado enquanto o app estiver aberto
 const rasc={};let naDig=false;
-async function mexer(d){const id=d.id;if(!emDia){say('Conferindo a versão mais nova',9000);await primeira;say('');d=D.find(x=>x.id==id);if(!d||cur!='doc-'+id||$('ed'))return}Editor.abre({folha:d.dig,riscos:d.ris.map(({n,...r})=>r),deitada:i=>deitada(d,i),rascunho:rasc[id],guarda:s=>{s?rasc[id]=s:delete rasc[id]},salva:async m=>{try{const r=fix(await srv('editar',id,m));if('riscos'in m&&m.riscos.length!=r.ris.length)throw new Error('os rabiscos não foram guardados. Atualize o app e tente de novo.');D=D.map(x=>x.id==id?r:x)}catch(z){fail(z);throw z}},fecha:ok=>{if(cur!='doc-'+id)return;naDig=true;route();if(ok)say('Folha digitada salva')}});if(rasc[id])say('Recuperei o que você não tinha salvado')}
+async function mexer(d,modo){const id=d.id;if(!emDia){say('Conferindo a versão mais nova',9000);await primeira;say('');d=D.find(x=>x.id==id);if(!d||cur!='doc-'+id||$('ed'))return}Editor.abre({modo,folha:d.dig,riscos:d.ris.map(({n,...r})=>r),deitada:i=>deitada(d,i),rascunho:rasc[id],guarda:s=>{s?rasc[id]=s:delete rasc[id]},salva:async m=>{try{const r=fix(await srv('editar',id,m));if('riscos'in m&&m.riscos.length!=r.ris.length)throw new Error('os rabiscos não foram guardados. Atualize o app e tente de novo.');D=D.map(x=>x.id==id?r:x)}catch(z){fail(z);throw z}},fecha:ok=>{if(cur!='doc-'+id)return;naDig=true;route();if(ok)say('Folha digitada salva')}});if(rasc[id])say('Recuperei o que você não tinha salvado')}
 // visto direto na folha: toque na caixinha
 let salvando=Promise.resolve(),ultimo=0;
 function visto(n){if(!emDia){const h=cur;primeira.then(()=>{if(cur==h)visto(n)});return}if(Date.now()-ultimo<350)return;ultimo=Date.now();const id=cur.slice(4),d=D.find(x=>x.id==id),l=d&&d.dig[n];if(!l)return;const a=l.t;l.t=/^\[x\]/i.test(a)?a.replace(/^\[x\]/i,'[ ]'):a.replace(/^\[ \]/,'[x]');const F=digitadas(d),V=document.querySelectorAll('#trilho .dig, #pgs>.dig');F.forEach((f,i)=>{if(V[i])V[i].outerHTML=Folha.svg(f,'Folha digitada '+(i+1))});
  salvando=salvando.then(async()=>{const x=D.find(z=>z.id==id);const r=fix(await srv('editar',id,{folha:x.dig.map(({n,...z})=>z)}));D=D.map(z=>z.id==id?{...r,dig:z.dig}:z)}).catch(z=>{l.t=a;if(cur=='doc-'+id)abrir(id);fail(z)})}
 const textoDig=d=>d.dig.filter(l=>l.t!='{').map(l=>l.t);
 // texto editado volta para os mesmos lugares; linha a mais entra embaixo da última
-function trocaDig(d,txt){const v=txt.split(/\r?\n/),L=d.dig.filter(l=>l.t!='{'),o=[];while(v.length&&!v[v.length-1].trim())v.pop();v.forEach((t,i)=>{if(!t.trim())return;const b=L[i];if(b)o.push({...b,t:t.trim()});else{const u=o[o.length-1]||{p:1,x:80,y:60,w:200};o.push({p:u.p,x:u.x,y:Math.min(980,u.y+32),w:t.length*13,t:t.trim()})}});return[...o,...d.dig.filter(l=>l.t=='{')].map(({n,...l})=>l)}
+function trocaDig(d,txt){const v=txt.split(/\r?\n/),L=d.dig.filter(l=>l.t!='{'),o=[];while(v.length&&!v[v.length-1].trim())v.pop();v.forEach((t,i)=>{if(!t.trim())return;const b=L[i];if(b)o.push({...b,t:t.trim()});else{const u=o[o.length-1]||{p:1,x:80,y:60,w:200};o.push({p:u.p,x:u.x,y:Math.min(980,u.y+32),w:t.length*13,t:t.trim(),...(u.b?{b:Math.max(...d.dig.map(l=>l.b||0),...o.map(l=>l.b||0))+1}:{})})}});return[...o,...d.dig.filter(l=>l.t=='{')].map(({n,...l})=>l)}
 // páginas lado a lado: dedo no celular, mouse no PC ou os botões
 function trilho(nA,n){const x=$('trilho');let at=-1;const v=()=>{const i=Math.round(x.scrollLeft/x.clientWidth);if(i==at)return;at=i;document.querySelectorAll('[data-vista]').forEach(b=>b.setAttribute('aria-pressed',(+b.dataset.vista>0)==(i>=nA)));$('conta').textContent=`Página ${i+1} de ${n}`+(i<n-1?'. Arraste para o lado':'')};x.addEventListener('scroll',v,{passive:true});v();
  let p=null;x.addEventListener('pointerdown',e=>{if(e.pointerType=='mouse'&&!e.button){p={x:e.clientX,s:x.scrollLeft};x.classList.add('pega');x.setPointerCapture(e.pointerId)}});x.addEventListener('pointermove',e=>{if(p)x.scrollLeft=p.s-(e.clientX-p.x)});
@@ -616,7 +668,7 @@ document.addEventListener('click',async e=>{const x=e.target.closest('button,a')
  else if(k.pede){x.disabled=true;try{const r=fix(await srv('pedirTranscricao',k.pede));D=D.map(d=>d.id==r.id?r:d);route();say('Leitura pedida');vigia()}catch(z){x.disabled=false;fail(z)}}
  else if(k.refaz){const z=D.find(d=>d.id==k.refaz);if((z.ris.length||z.dig.some(l=>/^\[/.test(l.t)))&&!k.sure){k.sure=1;x.textContent='Perde caixinhas e rabiscos. Refazer?';x.classList.add('risk');setTimeout(()=>{delete k.sure;x.textContent='Refazer a correção da foto';x.classList.remove('risk')},5000);return}x.disabled=true;try{await refazer(D.find(d=>d.id==k.refaz))}catch(z){x.disabled=false;fail(z)}}
  else if(k.env)escolher(D.find(d=>d.id==k.env));
- else if(k.mexe)mexer(D.find(d=>d.id==k.mexe));
+ else if(k.mexe)mexer(D.find(d=>d.id==k.mexe),k.em);
  else if(k.qual)enviar(D.find(d=>d.id==k.doc),k.qual);
  else if(k.vista){const t=$('trilho');t.scrollTo({left:k.vista*t.clientWidth,behavior:'smooth'})}
  else if(k.pg){S.n=+k.pg;tela()}
